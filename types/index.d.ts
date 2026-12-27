@@ -1,0 +1,50 @@
+export type Prompt = { id: string; text: string }
+export type Note = Prompt & { x: number; y: number; color: number }
+export type Link = [from: string, to: string]
+export type LookName =
+  | 'waterfall' | 'castle' | 'signal' | 'noir' | 'eternal' | 'pixel-night' | 'midnight'
+export type Phase = 'idle' | 'focus' | 'break'
+export type FocusTimer = { phase: Phase; endsAt: number; minutes: number; left: number }
+export type Daytime = 'dawn' | 'day' | 'dusk' | 'night'
+export type SoundName = 'off' | 'nature' | 'music'
+export type Room = { pane: number; gutter: number }
+export type Tab = 'work' | 'notes' | 'look' | 'settings'
+export type ModeName = 'short' | 'simple' | 'tutor' | 'plan' | 'check'
+export type Limit = { kind: string; percent: number; resets: string }
+export type Usage = { context: number; limits: Limit[] }
+export type Day = { active: number; focus: number; prompts: number; tokens: number }
+export type Chat = { at: number; active: number; prompts: number; tokens: number }
+export type Happening = { at: number; icon: string; text: string; tag: string }
+export type Journal = { days: Record<string, Day>; chat: Chat; events: Happening[] }
+// doneDay — день, коли справу зроблено; порожньо, поки вона чекає.
+export type Task = Prompt & { doneDay: string }
+export type BlockName = 'sound' | 'timer' | 'today' | 'modes' | 'actions' | 'mine' | 'goal' | 'events' | 'limits' | 'path'
+export type Choices = { hidden: BlockName[]; hours: number; isRestTold: boolean; volume: number }
+
+declare module 'claude-code' {
+  interface PluginState {
+    'lofi-space': {
+      notes: Shaped<Note[]>
+      links: Shaped<Link[]>
+      picked: Shaped<string>
+      prompts: Shaped<Prompt[]>
+      modes: Shaped<ModeName[]>
+      dropping: Shaped<string>
+      look: Shaped<LookName>
+      timer: Shaped<FocusTimer>
+      tab: Shaped<Tab>
+      answer: Shaped<string>
+      usage: Shaped<Usage>
+      backdrop: Shaped<string>
+      daytime: Shaped<Daytime | 'auto'>
+      minute: Shaped<number>
+      sound: Shaped<SoundName>
+      room: Shaped<Room>
+      preset: Shaped<number>
+      anchor: Shaped<number>
+      journal: Shaped<Journal>
+      tasks: Shaped<Task[]>
+      tuning: Shaped<Choices>
+    }
+  }
+}

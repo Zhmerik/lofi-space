@@ -1,0 +1,12 @@
+{
+  "name": "lofi-space",
+  "owner": {
+    "name": "Zhmerik"
+  },
+  "plugins": [
+    {
+      "name": "lofi-space",
+      "source": "./"
+    }
+  ]
+}
