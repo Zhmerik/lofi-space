@@ -1,7 +1,15 @@
 {
   "name": "lofi-space",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Lofi Space — затишна панель для Claude Code: живі теми зі звуком, таймер фокусу, список справ, дошка нотаток і ліміти. A cozy side panel with animated lofi scenes. Відкрити: /lofi",
+  "author": {
+    "name": "Zhmerik",
+    "url": "https://github.com/Zhmerik"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/Zhmerik/lofi-space",
+  "repository": "https://github.com/Zhmerik/lofi-space",
+  "icon": "./.claude-plugin/icon.png",
   "keywords": ["claude-code", "lofi", "theme", "focus timer", "todo", "notes", "ambient", "панель", "теми"],
   "types": "./types/index.d.ts"
 }

@@ -1,5 +1,6 @@
 {
   "name": "lofi-space",
+  "description": "Lofi Space — a cozy lofi side panel for Claude Code",
   "owner": {
     "name": "Zhmerik"
   },
