@@ -133,3 +133,6 @@ export const LOOKS: Look[] = [
     },
   },
 ]
+
+export const isOurs = ({ backdrop }: ThemeSetArgs) =>
+  typeof backdrop === 'object' && 'scene' in backdrop && backdrop.scene?.startsWith(SCENE) === true

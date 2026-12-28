@@ -9,7 +9,7 @@ import { bigButton, chip, heading, longButton, tab as tabButton, taskRow, tile, 
 import { told as translated } from './events'
 import type { IconName } from './icons'
 import { added, clockText, dayKey, heatOf, NO_DAY, PAUSE, streakOf, totalDays, workedSince } from './journal'
-import { LOOKS, SCENE } from './looks'
+import { isOurs, LOOKS, SCENE } from './looks'
 import { gather, groupOf, isLink, placed, toggled } from './notes'
 import { drawShot } from './shots'
 import type { Shot } from './shots'
@@ -264,7 +264,8 @@ const heldSettings = async ($: EngineInterface): Promise<Choices> => {
 
   if (!isBag(held)) {
     // До вибору мови плагін був лише українським, тож давні користувачі лишаються з нею.
-    const isKnown = (await $.store.get('look')) !== undefined || (await $.store.get('days')) !== undefined
+    const marks = await Promise.all(['look', 'days', 'notes', 'tasks', 'prompts', 'sound', 'daytime'].map(one => $.store.get(one)))
+    const isKnown = marks.some(one => one !== undefined)
 
     return { ...PLAIN, language: isKnown ? 'uk' : homeLanguage() }
   }
@@ -347,6 +348,9 @@ const openTab = async ($: EngineInterface, name: Tab) => {
 // Короткий журнал фону: що відповів застосунок і чи просив він сцену.
 let log: string[] = []
 let isSceneAsked = false
+// Сцена, що стоїть зараз, і номер останньої зміни теми: лише остання має право попереджати.
+let standing = ''
+let themeTurn = 0
 
 // Прокрутку мод не перехоплює: з гачком на ui.scroll рушій іноді повертає панель на старе місце.
 // Він лише бачить рядок, з якого панель малюється, і рахує ривки: вниз, угору й знову вниз за пів секунди.
@@ -396,11 +400,20 @@ const openPane = async ($: EngineInterface) => {
 }
 
 const setTheme = async ($: EngineInterface, name: LookName) => {
-  const base = (LOOKS.find(one => one.name === name) ?? LOOKS[0]!).theme
-  isSceneAsked = false
+  const { theme: plainTheme, label } = LOOKS.find(one => one.name === name) ?? LOOKS[0]!
+  const { language, volume } = await read($, settings)
+  const base = plainTheme.colors === undefined ? plainTheme : { ...plainTheme, colors: { ...plainTheme.colors, label: label[language] } }
+  themeTurn += 1
+  const turn = themeTurn
+
+  // Коли міняється лише звук, сцена та сама, і застосунок не мусить питати про неї знову.
+  if (standing !== name) {
+    isSceneAsked = false
+    standing = name
+  }
   await update($, backdrop, () => '')
 
-  const audible = soundOf(name, await read($, sound), (await read($, settings)).volume)
+  const audible = soundOf(name, await read($, sound), volume)
   const theme = audible ? { ...base, sound: audible } : base
   let reason = ''
 
@@ -416,7 +429,7 @@ const setTheme = async ($: EngineInterface, name: LookName) => {
   }
   note(`theme ${name}: ${reason === '' ? 'drawn' : reason}`)
   $.clock.after(3000, async () => {
-    if (!isSceneAsked) {
+    if (!isSceneAsked && turn === themeTurn) {
       note(`theme ${name}: scene not asked`)
       await update($, backdrop, () => 'hidden')
     }
@@ -550,7 +563,11 @@ const shorten = (text: string, most: number) => (text.length > most ? `${text.sl
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const mySettings = await heldSettings($)
-    await $.store.set('settings', mySettings)
+
+    // Вибрану вперше мову слід записати одразу: далі сховище вже не порожнє, і новий користувач здавався б давнім.
+    if ((await $.store.get('settings')) === undefined) {
+      await $.store.set('settings', mySettings).catch(error => $.ui.log(String(error)))
+    }
     await update($, settings, () => mySettings)
     await $.command.register({ name: 'lofi', description: WORDS[mySettings.language].command })
     const heldNotes = (await heldList($, 'notes')).map(placed)
@@ -639,6 +656,21 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Тема в застосунку одна на всіх: остання перемагає, хоч би який плагін її поставив.
+  on('theme.set', async ($, e, next) => {
+    const set = await next(e)
+
+    if (!isOurs(e)) {
+      themeTurn += 1
+      standing = ''
+      isSceneAsked = false
+      note('theme: another plugin set its own')
+      await update($, backdrop, () => 'hidden')
+    }
+
+    return set
+  })
+
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     const scene = e.props.scene.startsWith(SCENE) ? e.props.scene.slice(SCENE.length) : ''
     const still = STILLS[scene]
@@ -648,7 +680,10 @@ export const register: Register = on => {
     if (still === undefined || (e.surface !== 'desktop' && e.surface !== 'mobile')) {
       return next(e)
     }
-    isSceneAsked = true
+    if (!isSceneAsked) {
+      isSceneAsked = true
+      $.clock.after(30, () => void update($, backdrop, () => ''))
+    }
     const { Shader, Svg } = $.ui.resolve(e)
     await read($, minute)
     const place = await read($, room)

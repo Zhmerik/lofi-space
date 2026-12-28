@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { LOOKS, problems, SCENE } from '../hooks/looks'
+import { isOurs, LOOKS, problems, SCENE } from '../hooks/looks'
 import { bigTime } from '../hooks/clock'
 import { heatOf, plural, spanText, streakOf, workedSince } from '../hooks/journal'
 import { gather, groupOf, placed, toggled } from '../hooks/notes'
@@ -531,4 +531,43 @@ test('a scene of another plugin is left to that plugin', async ($, on) => {
   const drawn = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 'other', props: { scene: 'waterfall', plugin: 'my-space', glass: false } } as never)
   expect(JSON.stringify(await drawn.drawn() ?? '').includes('waterfall.ts')).toBe(false)
   await drawn.unmount()
+})
+
+test('only our own scenes count as ours', () => {
+  expect(LOOKS.every(one => isOurs(one.theme))).toBe(true)
+  expect([{ backdrop: { scene: 'waterfall', glass: false } }, { backdrop: false }, {}].some(one => isOurs(one as never))).toBe(false)
+})
+
+test('a scene asked late takes the warning back, and a louder sound does not bring it', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on, { look: 'castle' })
+  await $.session.start(START)
+  await clock.advance(4000)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const isTold = async () => (await ui.find({ type: 'Text', text: /Фону цієї теми/ })) !== undefined
+  await ui.press({ key: 'tab-look' })
+  expect(await isTold()).toBe(true)
+  const scene = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 'late', props: { scene: `${SCENE}castle`, plugin: 'lofi-space', glass: false } } as never)
+  await clock.advance(100)
+  expect(await isTold()).toBe(false)
+  await ui.press({ key: 'tab-work' })
+  await ui.press({ key: 'sound-music' })
+  await clock.advance(4000)
+  await ui.press({ key: 'tab-look' })
+  expect(await isTold()).toBe(false)
+  await scene.unmount()
+  await ui.unmount()
+})
+
+test('a change in another chat is not lost: language stays when this chat changes the goal', async ($, on) => {
+  mock.clock(on)
+  const held: Record<string, unknown> = { look: 'castle' }
+  engine(on, held)
+  await $.session.start(START)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  held['settings'] = { ...(held['settings'] as object), language: 'en' }
+  await ui.press({ key: 'tab-settings' })
+  await ui.press({ key: 'hours-4' })
+  expect(held['settings']).toEqual({ hidden: [], hours: 4, isRestTold: true, volume: 3, language: 'en' })
+  await ui.unmount()
 })

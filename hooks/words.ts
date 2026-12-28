@@ -8,7 +8,7 @@ const UK = {
   command: 'Відкрити панель «Lofi Space»',
   opened: 'Панель «Lofi Space» відкрито.',
   noRoom: 'Для панелі замало місця. Розширте вікно й спробуйте ще раз.',
-  noScene: 'Фону цієї теми за чатом зараз не видно. Якщо там інша сцена, її малює інший плагін з темою: вимкніть його й виберіть тему ще раз.',
+  noScene: 'Фону цієї теми за чатом зараз не видно. Якщо там інша сцена, її малює інший плагін із темою: вимкніть його й виберіть тему ще раз.',
   isOn: 'увімкнено',
   remove: 'Видалити',
   keep: 'Залишити',
@@ -23,6 +23,7 @@ const UK = {
   themeEvent: (label: string) => `Тема «${label}»`,
   minutes: (count: number) => `${count} хв`,
   hours: (count: number) => `${count} год`,
+  date: (day: string, month: string) => `${day}.${month}`,
   span: (ms: number) => spanText(ms, 'год', 'хв'),
   until: (days: number, hours: number) => `${days} дн ${hours} год`,
   count: (value: number) => countText(value, ' млн', ' тис.', ','),
@@ -135,6 +136,8 @@ export type Words = typeof UK
 
 const some = (count: number, one: string) => (count === 1 ? one : `${one}s`)
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
 const EN: Words = {
   tabs: { work: 'Work', notes: 'Notes', look: 'Look', settings: 'Settings' },
   command: 'Open the Lofi Space panel',
@@ -154,6 +157,7 @@ const EN: Words = {
   themeEvent: label => `Theme: ${label}`,
   minutes: count => `${count} min`,
   hours: count => `${count} h`,
+  date: (day, month) => `${Number(day)} ${MONTHS[Number(month) - 1]}`,
   span: ms => spanText(ms, 'h', 'min'),
   until: (days, hours) => `${days} d ${hours} h`,
   count: value => countText(value, 'M', 'K', '.'),
@@ -179,7 +183,7 @@ const EN: Words = {
   timerFor: minutes => `Timer for ${minutes} min`,
   timerState: isFocus => (isFocus ? 'running' : 'break'),
   pause: 'Break',
-  pauseFull: '5 min break',
+  pauseFull: '5-minute break',
   start: 'Start',
   stop: 'Stop',
 
@@ -193,11 +197,11 @@ const EN: Words = {
 
   style: 'Response style',
   styleOn: count => `${count} on`,
-  styleHint: 'Pick one, and Claude will answer every message that way.',
+  styleHint: 'Turn one on, and Claude will answer every message that way.',
   actions: 'Quick actions',
   actionsHint: 'The start of the prompt appears in the message box. Finish it and send.',
   mine: 'My prompts',
-  minePlaceholder: 'A prompt you often write',
+  minePlaceholder: 'A prompt you use often',
   save: 'save',
 
   today: 'Today',
@@ -214,7 +218,7 @@ const EN: Words = {
   resets: when => `resets in ${when}`,
   thisTalk: 'This chat',
   almostFull: 'almost full',
-  filled: 'filled',
+  filled: 'used',
   talkFull: percent => `This chat is ${percent}% full.`,
   compact: 'Compact the chat',
   compactLong: 'Compact the chat: insert /compact',

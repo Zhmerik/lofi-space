@@ -29,7 +29,7 @@ export const eventsCard = (skin: Skin, say: Words, events: Happening[], today: s
   return card(skin, STRIP + 10 + rows.length * 34, 'clock', say.recent, '', rows.map((one, i) => {
     const y = STRIP + 5 + i * 34
     const name = (one.icon in LINES ? one.icon : 'check') as IconName
-    const when = dayKey(one.at) === today ? clockText(one.at) : `${one.at > 0 ? dayKey(one.at).slice(8) : ''}.${dayKey(one.at).slice(5, 7)}`
+    const when = dayKey(one.at) === today ? clockText(one.at) : say.date(dayKey(one.at).slice(8), dayKey(one.at).slice(5, 7))
 
     return (
       (i > 0 ? `<path stroke="${skin.line}" opacity=".5" d="M20 ${y}h${WIDE - 40}"/>` : '') + words(skin, when, 20, y + 12, 10.5, skin.dim) + divider(skin, 82, y + 9, 16) +

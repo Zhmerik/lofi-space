@@ -80,8 +80,8 @@ export const PLACES: Record<LookName, Both> = {
   signal: { uk: 'Радіосигнали', en: 'Radio signals' },
   noir: { uk: 'Дощ і потяг', en: 'Rain and train' },
   eternal: { uk: 'Гул міста', en: 'City hum' },
-  'pixel-night': { uk: 'Вогнище й ніч', en: 'Campfire night' },
-  midnight: { uk: 'Хвилі й маяк', en: 'Waves, foghorn' },
+  'pixel-night': { uk: 'Вогнище й ніч', en: 'Fire and night' },
+  midnight: { uk: 'Хвилі й маяк', en: 'Waves and foghorn' },
 }
 
 // Блоки вкладки «Робота»: у налаштуваннях кожен можна сховати.
