@@ -1,11 +1,11 @@
-import type { Daytime } from '../types'
+import type { Daytime, Language } from '../types'
 
-export const DAYTIMES: { name: Daytime | 'auto'; label: string }[] = [
-  { name: 'auto', label: 'Як за вікном' },
-  { name: 'dawn', label: 'Ранок' },
-  { name: 'day', label: 'День' },
-  { name: 'dusk', label: 'Вечір' },
-  { name: 'night', label: 'Ніч' },
+export const DAYTIMES: { name: Daytime | 'auto'; label: Record<Language, string> }[] = [
+  { name: 'auto', label: { uk: 'Як за вікном', en: 'Real time' } },
+  { name: 'dawn', label: { uk: 'Ранок', en: 'Morning' } },
+  { name: 'day', label: { uk: 'День', en: 'Day' } },
+  { name: 'dusk', label: { uk: 'Вечір', en: 'Evening' } },
+  { name: 'night', label: { uk: 'Ніч', en: 'Night' } },
 ]
 
 export type Light = { light: number; warm: number }

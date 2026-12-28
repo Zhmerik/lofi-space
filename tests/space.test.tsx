@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { LOOKS, problems } from '../hooks/looks'
+import { LOOKS, problems, SCENE } from '../hooks/looks'
 import { bigTime } from '../hooks/clock'
 import { heatOf, plural, spanText, streakOf, workedSince } from '../hooks/journal'
 import { gather, groupOf, placed, toggled } from '../hooks/notes'
@@ -9,6 +9,7 @@ import { SKINS } from '../hooks/skins'
 import { STILLS } from '../hooks/stills'
 import { lightAt } from '../hooks/sun'
 import { THUMBS } from '../hooks/thumbs'
+import { WORDS } from '../hooks/words'
 import type { Note } from '../types'
 
 const PANE = {
@@ -170,7 +171,7 @@ test('seven themes, and an unknown or removed one gives way to the first', async
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'tab-look' })
   const drawn = JSON.stringify(await ui.drawn())
-  expect(LOOKS.map(one => one.label)).toEqual(['Водоспад', 'Зимовий замок', 'Сигнал', 'Дощовий нуар', 'Безсмертне місто', 'Піксельна ніч', 'Опівніч'])
+  expect(LOOKS.map(one => one.label.uk)).toEqual(['Водоспад', 'Зимовий замок', 'Сигнал', 'Дощовий нуар', 'Безсмертне місто', 'Піксельна ніч', 'Опівніч'])
   expect(drawn.includes('Водоспад, увімкнено')).toBe(true)
   expect(/без теми/i.test(drawn)).toBe(false)
   await ui.unmount()
@@ -188,7 +189,7 @@ test('a late window gets the theme, the pane waits to be asked; a silent backdro
   await clock.advance(4000)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'tab-look' })
-  expect((await ui.find({ type: 'Text', text: /не показує фон/ })) !== undefined).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /Фону цієї теми/ })) !== undefined).toBe(true)
   await ui.unmount()
 })
 
@@ -226,7 +227,7 @@ test('the scene learns where the messages stand; sounds follow the choice', asyn
   const beside = await $.ui.mount(BESIDE)
   await clock.advance(100)
   expect(JSON.stringify(await beside.drawn()).includes('Lofi Space')).toBe(false)
-  const scene = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 'b', props: { scene: 'castle', plugin: 'lofi-space', glass: false } } as never)
+  const scene = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 'b', props: { scene: `${SCENE}castle`, plugin: 'lofi-space', glass: false } } as never)
   expect(JSON.stringify(await scene.drawn()).includes('"values":{"pane":1360,"gutter":358,')).toBe(true)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'tab-look' })
@@ -305,7 +306,7 @@ test('groups follow strings; the clock shows what is left', () => {
   const strings = toggled(toggled([], 'a', 'b'), 'c', 'b')
   expect(groupOf(list, strings, 'a').map(one => one.id)).toEqual(['a', 'b', 'c'])
   expect(toggled(strings, 'b', 'a')).toEqual([['c', 'b']])
-  expect(gather(groupOf(list, strings, 'a'), strings).includes("З'єднано: 1 і 2; 3 і 2")).toBe(true)
+  expect(gather(groupOf(list, strings, 'a'), strings, WORDS.uk).includes("З'єднано: 1 і 2; 3 і 2")).toBe(true)
   // 24:07 лишилося: зсуви стрічок показують 2, 4, 0, 7.
   const face = bigTime(SKINS.noir, { phase: 'focus', at: 0, endsAt: (24 * 60 + 7) * 1000, minutes: 25 }, 25)
   const delays = [...face.matchAll(/ (\d+)s steps\(\d+\) infinite;animation-delay:-(\d+)s/g)].map(([, whole, past]) => [Number(whole), Number(past)])
@@ -328,7 +329,7 @@ test('every look is accepted, and the live picture is drawn for each', async ($,
   expect(Object.keys(THUMBS).sort()).toEqual([...names])
 
   for (const scene of names) {
-    const drawn = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: scene, props: { scene, plugin: 'lofi-space', glass: false } } as never)
+    const drawn = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: scene, props: { scene: `${SCENE}${scene}`, plugin: 'lofi-space', glass: false } } as never)
     expect(JSON.stringify(await drawn.drawn()).includes(`${scene}.ts`)).toBe(true)
     await drawn.unmount()
   }
@@ -361,8 +362,8 @@ test('time, prompts and tokens are counted by day and by chat; a pause is not wo
   expect(day).toEqual({ active: 10 * 60_000, focus: 0, prompts: 3, tokens: 1000 })
   expect((held['chats'] as Record<string, { prompts: number }>)['chat-1']?.prompts).toBe(3)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.press({ key: 'prompt-Скороти' })
-  await ui.press({ key: 'prompt-Скороти' })
+  await ui.press({ key: 'prompt-cut' })
+  await ui.press({ key: 'prompt-cut' })
   const latest = (held['events'] as { text: string; tag: string }[])[0]
   expect([latest?.text, latest?.tag]).toEqual(['Скороти', '×2'])
   await ui.press({ key: 'tab-settings' })
@@ -455,7 +456,8 @@ test('days in a row, the calendar and the words for numbers', () => {
   expect(streakOf(days, '2026-03-04')).toBe(0)
   expect(heatOf(days, '2026-03-01').slice(-3)).toEqual([3, 3, 3])
   expect([1, 2, 5, 11, 21, 24].map(one => plural(one, 'день', 'дні', 'днів'))).toEqual(['день', 'дні', 'днів', 'днів', 'день', 'дні'])
-  expect([spanText(59_000), spanText(125 * 60_000)]).toEqual(['0 хв', '2 год 05 хв'])
+  expect([spanText(59_000, 'год', 'хв'), WORDS.uk.span(125 * 60_000), WORDS.en.span(125 * 60_000)]).toEqual(['0 хв', '2 год 05 хв', '2 h 05 min'])
+  expect([WORDS.uk.count(1_240_000), WORDS.en.count(1_240_000), WORDS.uk.count(45_300), WORDS.en.count(45_300)]).toEqual(['1,2 млн', '1.2M', '45 тис.', '45K'])
   expect([workedSince(0, 9e9, true), workedSince(1, 60_001, false), workedSince(1, 9e9, false)]).toEqual([0, 60_000, 0])
 })
 
@@ -468,4 +470,65 @@ test('the pane draws on every surface', async ($, on) => {
     expect(JSON.stringify(await ui.drawn()).includes('tab-notes')).toBe(true)
     await ui.unmount()
   }
+})
+
+const CYRILLIC = /[а-яіїєґ]/i
+const TWO_LANGUAGES = /Мова · Language|Українська/g
+
+test('the language changes at once, is kept, and leaves nothing untranslated', async ($, on) => {
+  mock.clock(on)
+  const held: Record<string, unknown> = {
+    look: 'castle', tasks: [{ id: 't', text: 'Ship it', doneDay: '' }], notes: [{ id: 'a', text: 'One' }, { id: 'b', text: 'Two' }], links: [['a', 'b']], prompts: [{ id: 'p', text: 'Mine' }],
+    events: [{ at: 1, icon: 'look', text: 'Тема «Опівніч»', tag: '' }, { at: 1, icon: 'cup', text: 'Перерву завершено', tag: '5 хв' }, { at: 1, icon: 'cut', text: 'Скороти', tag: '×2' }],
+  }
+  engine(on, held)
+  const seen: (readonly string[] | undefined)[] = []
+  on('prompt.submit', (_, e) => {
+    seen.push(e.context)
+
+    return { text: e.text }
+  })
+  await $.session.start(START)
+  expect((held['settings'] as { language: string }).language).toBe('uk')
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const text = async () => decodeURIComponent(JSON.stringify(await ui.drawn()).replace(/%(?![0-9a-f]{2})/gi, '%25'))
+  await ui.press({ key: 'tab-settings' })
+  expect((await text()).includes('Що показувати')).toBe(true)
+  await ui.press({ key: 'language-en' })
+  expect((held['settings'] as { language: string }).language).toBe('en')
+
+  for (const name of ['settings', 'work', 'notes', 'look']) {
+    await ui.press({ key: `tab-${name}` })
+
+    if (name === 'work') {
+      await ui.press({ key: 'mode-short' })
+      const work = await text()
+      expect(['Theme: Midnight', 'Break finished', '5 min', 'Shorten', '5-hour limit', 'Quick actions'].filter(one => !work.includes(one))).toEqual([])
+    }
+    const left = (await text()).replace(TWO_LANGUAGES, '').match(/[^"<>]*[а-яіїєґ][^"<>]*/gi) ?? []
+    expect(left).toEqual([])
+  }
+  await $.prompt.submit({ text: 'Hi' } as never)
+  expect(seen[0]?.[0]?.includes('Answer briefly')).toBe(true)
+  await ui.press({ key: 'tab-settings' })
+  await ui.press({ key: 'language-uk' })
+  expect((await text()).includes('Що показувати')).toBe(true)
+  await ui.unmount()
+})
+
+test('both languages say everything', () => {
+  const said = (one: unknown): string[] =>
+    typeof one === 'function' ? [String((one as (...all: unknown[]) => unknown)(2, 3, 4))] : typeof one === 'object' && one !== null ? Object.values(one).flatMap(said) : [String(one)]
+  expect(said(WORDS.en).filter(one => CYRILLIC.test(one))).toEqual([])
+  expect(said(WORDS.uk).length).toBe(said(WORDS.en).length)
+  expect([...said(WORDS.uk), ...said(WORDS.en)].filter(one => one.trim() === '')).toEqual([])
+})
+
+test('a scene of another plugin is left to that plugin', async ($, on) => {
+  mock.clock(on)
+  engine(on, { look: 'castle' })
+  await $.session.start(START)
+  const drawn = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 'other', props: { scene: 'waterfall', plugin: 'my-space', glass: false } } as never)
+  expect(JSON.stringify(await drawn.drawn() ?? '').includes('waterfall.ts')).toBe(false)
+  await drawn.unmount()
 })

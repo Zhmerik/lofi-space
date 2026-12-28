@@ -1,3 +1,4 @@
+export type Language = 'uk' | 'en'
 export type Prompt = { id: string; text: string }
 export type Note = Prompt & { x: number; y: number; color: number }
 export type Link = [from: string, to: string]
@@ -19,7 +20,7 @@ export type Journal = { days: Record<string, Day>; chat: Chat; events: Happening
 // doneDay — день, коли справу зроблено; порожньо, поки вона чекає.
 export type Task = Prompt & { doneDay: string }
 export type BlockName = 'sound' | 'timer' | 'today' | 'modes' | 'actions' | 'mine' | 'goal' | 'events' | 'limits' | 'path'
-export type Choices = { hidden: BlockName[]; hours: number; isRestTold: boolean; volume: number }
+export type Choices = { hidden: BlockName[]; hours: number; isRestTold: boolean; volume: number; language: Language }
 
 declare module 'claude-code' {
   interface PluginState {

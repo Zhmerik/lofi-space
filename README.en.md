@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  7 live themes · 14 audio tracks · 4 tabs · interface in Ukrainian (English planned)
+  7 live themes · 14 audio tracks · 4 tabs · English and Ukrainian
 </p>
 
 ## Themes
@@ -39,18 +39,16 @@ A theme changes everything at once: the background behind the chat, the app's co
 
 ## Panel
 
-![The Work tab in every theme](docs/panel.png)
-
-The interface is in Ukrainian for now, so each tab is listed with its label in the panel.
+![The Work tab in every theme](docs/panel-en.png)
 
 | Tab | What's there |
 |---|---|
-| **Work** (Робота) | sound and volume, a 25- or 50-minute focus timer, today's summary, to-do list, Claude's response style, quick actions, your own prompts, recent events, usage limits, day streak, and coding time |
-| **Notes** (Нотатки) | a detective-style board: move cards around and connect them with red string |
-| **Look** (Вигляд) | theme picker, plus day or night for Waterfall and Winter Castle |
-| **Gear icon** | which blocks to show, daily focus goal, break reminders |
+| **Work** | sound and volume, a 25- or 50-minute focus timer, today's summary, to-do list, Claude's response style, quick actions, your own prompts, recent activity, usage limits, day streak, and coding time |
+| **Notes** | a detective-style board: move cards around and connect them with red string |
+| **Look** | theme picker, plus day or night for Waterfall and Winter Castle |
+| **Gear icon** | panel language, which blocks to show, daily focus goal, break reminders |
 
-![The notes board in different themes](docs/notes.png)
+![The notes board in different themes](docs/notes-en.png)
 
 ## Installation
 
@@ -77,6 +75,8 @@ After installing, open a new chat and type:
 ```
 /lofi
 ```
+
+You can change the panel language at any time: gear icon → “Мова · Language”.
 
 The plugin looks best in the Claude desktop app. In the terminal, the panel is text only, without pictures. To hear the sounds, turn on the speaker in the top bar of the chat.
 

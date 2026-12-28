@@ -64,15 +64,15 @@ export const heatOf = (days: Journal['days'], today: string) =>
     return !isLively(day) ? 0 : minutes < 30 ? 1 : minutes < 90 ? 2 : minutes < 180 ? 3 : 4
   })
 
-export const spanText = (ms: number) => {
+export const spanText = (ms: number, hour: string, minute: string) => {
   const minutes = Math.floor(ms / MINUTE)
   const hours = Math.floor(minutes / 60)
 
-  return hours > 0 ? `${hours} год ${two(minutes % 60)} хв` : `${minutes} хв`
+  return hours > 0 ? `${hours} ${hour} ${two(minutes % 60)} ${minute}` : `${minutes} ${minute}`
 }
 
-export const countText = (value: number) =>
-  value >= 999_500 ? `${(value / 1_000_000).toFixed(1).replace('.', ',')} млн` : value >= 1000 ? `${Math.round(value / 1000)} тис.` : String(value)
+export const countText = (value: number, millions: string, thousands: string, point: string) =>
+  value >= 999_500 ? `${(value / 1_000_000).toFixed(1).replace('.', point)}${millions}` : value >= 1000 ? `${Math.round(value / 1000)}${thousands}` : String(value)
 
 // один день, два дні, п'ять днів
 export const plural = (value: number, one: string, few: string, many: string) => {

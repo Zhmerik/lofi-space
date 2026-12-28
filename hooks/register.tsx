@@ -1,14 +1,15 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
-import type { BlockName, Chat, Day, Daytime, FocusTimer, Happening, Journal, Link, LookName, ModeName, Note, Phase, Prompt, Choices, SoundName, Tab, Task, Usage } from '../types'
+import type { BlockName, Chat, Day, Daytime, FocusTimer, Happening, Journal, Language, Link, LookName, ModeName, Note, Phase, Prompt, Choices, SoundName, Tab, Task, Usage } from '../types'
 import { themeCard } from './card'
 import type { Face } from './clock'
 import { BLOCKS, MODES, PLACES, PROMPTS } from './content'
 import { bigButton, chip, heading, longButton, tab as tabButton, taskRow, tile, volumeBar } from './draw'
+import { told as translated } from './events'
 import type { IconName } from './icons'
-import { added, clockText, countText, dayKey, heatOf, NO_DAY, PAUSE, plural, spanText, streakOf, totalDays, workedSince } from './journal'
-import { LOOKS } from './looks'
+import { added, clockText, dayKey, heatOf, NO_DAY, PAUSE, streakOf, totalDays, workedSince } from './journal'
+import { LOOKS, SCENE } from './looks'
 import { gather, groupOf, isLink, placed, toggled } from './notes'
 import { drawShot } from './shots'
 import type { Shot } from './shots'
@@ -16,6 +17,8 @@ import { SKINS } from './skins'
 import { soundOf, SOUNDS } from './sounds'
 import { STILLS } from './stills'
 import { DAYTIMES, lightFor } from './sun'
+import { homeLanguage, LANGUAGES, WORDS } from './words'
+import type { Words } from './words'
 
 // Ці сцени міняються за годинником; в інших завжди ніч.
 const SUNLIT: LookName[] = ['waterfall', 'castle']
@@ -26,15 +29,15 @@ const MINUTE = 60_000
 const MOST_TASKS = 20
 const IDLE: FocusTimer = { phase: 'idle', endsAt: 0, minutes: 0, left: 0 }
 
-const TABS: { name: Tab; label: string; icon: IconName; share: number }[] = [
-  { name: 'work', label: 'Робота', icon: 'code', share: 28 },
-  { name: 'notes', label: 'Нотатки', icon: 'notes', share: 30 },
-  { name: 'look', label: 'Вигляд', icon: 'look', share: 28 },
-  { name: 'settings', label: 'Налаштування', icon: 'gear', share: 13 },
+const TABS: { name: Tab; icon: IconName; share: number }[] = [
+  { name: 'work', icon: 'code', share: 28 },
+  { name: 'notes', icon: 'notes', share: 30 },
+  { name: 'look', icon: 'look', share: 28 },
+  { name: 'settings', icon: 'gear', share: 13 },
 ]
 
 const NO_CHAT: Chat = { at: 0, active: 0, prompts: 0, tokens: 0 }
-const PLAIN: Choices = { hidden: [], hours: 2, isRestTold: true, volume: 3 }
+const PLAIN: Choices = { hidden: [], hours: 2, isRestTold: true, volume: 3, language: 'uk' }
 
 const notes = atom({ plugin: 'lofi-space', key: 'notes' } as const, [], { shape: 'notes-2' })
 const links = atom({ plugin: 'lofi-space', key: 'links' } as const, [], { shape: 'links-1' })
@@ -56,11 +59,14 @@ const preset = atom({ plugin: 'lofi-space', key: 'preset' } as const, 25, { shap
 const anchor = atom({ plugin: 'lofi-space', key: 'anchor' } as const, 0, { shape: 'anchor-1' })
 const journal = atom({ plugin: 'lofi-space', key: 'journal' } as const, { days: {}, chat: NO_CHAT, events: [] }, { shape: 'journal-1' })
 const tasks = atom({ plugin: 'lofi-space', key: 'tasks' } as const, [], { shape: 'tasks-1' })
-const settings = atom({ plugin: 'lofi-space', key: 'tuning' } as const, PLAIN, { shape: 'tuning-1' })
+const settings = atom({ plugin: 'lofi-space', key: 'tuning' } as const, PLAIN, { shape: 'tuning-2' })
 const room = atom({ plugin: 'lofi-space', key: 'room' } as const, { pane: 0, gutter: 0 }, { shape: 'room-1' })
 
 // Ширина однієї клітинки біля поля вводу, у точках екрана.
 const CELL = 6.6
+
+// Слова тією мовою, яку людина вибрала в налаштуваннях.
+const words = async ($: EngineInterface) => WORDS[(await read($, settings)).language]
 
 // ---------- збережене між сесіями ----------
 
@@ -113,7 +119,7 @@ const addNote = async ($: EngineInterface, value: string) => {
     const id = crypto.randomUUID()
     await changeNotes($, all => [...all, placed({ id, text }, all.length)])
     await update($, picked, () => id)
-    await remember($, 'pin', 'Нова нотатка')
+    await remember($, 'pin', (await words($)).events.note)
   }
 }
 
@@ -204,9 +210,10 @@ const syncJournal = async ($: EngineInterface) => {
 
 // Та сама подія кілька разів поспіль стоїть одним рядком з числом.
 const remember = async ($: EngineInterface, icon: IconName, text: string, tag = '') => {
+  const { language } = await read($, settings)
   const all = await heldEvents($)
   const at = await $.clock.now()
-  const again = all[0]?.text === text && tag === '' ? all[0] : undefined
+  const again = all[0] && translated(all[0], language).text === text && tag === '' ? all[0] : undefined
   const count = again ? Number(/^×(\d+)$/.exec(again.tag)?.[1] ?? 1) + 1 : 1
   const next = [{ at, icon, text, tag: again ? `×${count}` : tag }, ...(again ? all.slice(1) : all)].slice(0, 20)
   await $.store.set('events', next)
@@ -240,12 +247,14 @@ const onActivity = async ($: EngineInterface, more: Partial<Day>, isAnswer: bool
   await credit($, { ...more, active: workedSince(last, now, isAnswer) })
 
   if (isTired) {
-    $.ui.toast(`Ви працюєте вже ${spanText(now - since)}. Може, перепочинете?`)
+    const say = await words($)
+    $.ui.toast(say.tired(say.span(now - since)))
   }
 }
 
 const changeSettings = async ($: EngineInterface, edit: (was: Choices) => Choices) => {
-  const next = edit(await read($, settings))
+  // Мову чи блоки могли змінити в іншому відкритому чаті, тож основа завжди береться зі сховища.
+  const next = edit(await heldSettings($))
   await $.store.set('settings', next)
   await update($, settings, () => next)
 }
@@ -254,7 +263,10 @@ const heldSettings = async ($: EngineInterface): Promise<Choices> => {
   const held = await $.store.get('settings')
 
   if (!isBag(held)) {
-    return PLAIN
+    // До вибору мови плагін був лише українським, тож давні користувачі лишаються з нею.
+    const isKnown = (await $.store.get('look')) !== undefined || (await $.store.get('days')) !== undefined
+
+    return { ...PLAIN, language: isKnown ? 'uk' : homeLanguage() }
   }
   const hidden = held['hidden']
   const inside = (value: unknown, most: number, plain: number) => (typeof value === 'number' && value >= 1 && value <= most ? Math.round(value) : plain)
@@ -264,6 +276,7 @@ const heldSettings = async ($: EngineInterface): Promise<Choices> => {
     hours: inside(held['hours'], 4, PLAIN.hours),
     isRestTold: held['isRestTold'] !== false,
     volume: inside(held['volume'], 5, PLAIN.volume),
+    language: LANGUAGES.find(one => one.name === held['language'])?.name ?? 'uk',
   }
 }
 
@@ -300,7 +313,7 @@ const addTask = async ($: EngineInterface, value: string) => {
   const now = await $.clock.now()
 
   if ((await heldTasks($)).filter(one => one.doneDay === '').length >= MOST_TASKS) {
-    $.ui.toast(`У списку вже ${MOST_TASKS} справ. Спершу закрийте якусь із них.`)
+    $.ui.toast((await words($)).tooMany(MOST_TASKS))
 
     return
   }
@@ -312,7 +325,7 @@ const toggleTask = async ($: EngineInterface, id: string) => {
   await changeTasks($, (all, today) => all.map(one => (one.id === id ? { ...one, doneDay: one.doneDay === '' ? today : '' } : one)))
 
   if (was?.doneDay === '') {
-    await remember($, 'check', 'Справу зроблено')
+    await remember($, 'check', (await words($)).events.done)
   }
 }
 
@@ -376,7 +389,7 @@ const openPane = async ($: EngineInterface) => {
   note(`pane: ${opened.isPlaced ? 'placed' : opened.reason}`)
 
   if (!opened.isPlaced) {
-    $.ui.toast('Для панелі замало місця. Розширте вікно й спробуйте ще раз.')
+    $.ui.toast((await words($)).noRoom)
   }
 
   return opened.isPlaced
@@ -402,10 +415,10 @@ const setTheme = async ($: EngineInterface, name: LookName) => {
     await $.theme.set(plain)
   }
   note(`theme ${name}: ${reason === '' ? 'drawn' : reason}`)
-  $.clock.after(3000, () => {
+  $.clock.after(3000, async () => {
     if (!isSceneAsked) {
       note(`theme ${name}: scene not asked`)
-      void update($, backdrop, () => 'Застосунок не показує фон за чатом, тож сцена рухається лише вгорі панелі.')
+      await update($, backdrop, () => 'hidden')
     }
     void $.store.set('background-log', log)
   })
@@ -415,7 +428,13 @@ const chooseLook = async ($: EngineInterface, name: LookName) => {
   await $.store.set('look', name)
   await update($, look, () => name)
   await setTheme($, name)
-  await remember($, 'look', `Тема «${LOOKS.find(one => one.name === name)?.label ?? name}»`)
+  await remember($, 'look', (await words($)).themeEvent(LOOKS.find(one => one.name === name)!.label[(await read($, settings)).language]))
+}
+
+const chooseLanguage = async ($: EngineInterface, language: Language) => {
+  await changeSettings($, was => ({ ...was, language }))
+  await $.command.register({ name: 'lofi', description: WORDS[language].command })
+  await refreshUsage($)
 }
 
 const chooseSound = async ($: EngineInterface, name: SoundName) => {
@@ -450,8 +469,9 @@ const stopTimer = async ($: EngineInterface) => {
   const spent = was.minutes * MINUTE - Math.max(0, was.endsAt - (await $.clock.now()))
 
   if (was.phase === 'focus' && spent >= MINUTE) {
+    const say = await words($)
     await credit($, { focus: spent })
-    await remember($, 'target', 'Фокус зупинено', `${Math.floor(spent / MINUTE)} хв`)
+    await remember($, 'target', say.events.focusStopped, say.minutes(Math.floor(spent / MINUTE)))
   }
 }
 
@@ -480,15 +500,16 @@ const tick = async ($: EngineInterface) => {
   const left = Math.ceil((now.endsAt - (await $.clock.now())) / MINUTE)
 
   if (left <= 0) {
+    const say = await words($)
     await update($, timer, () => IDLE)
 
     if (now.phase === 'focus') {
       await credit($, { focus: now.minutes * MINUTE })
-      await remember($, 'target', 'Фокус завершено', `${now.minutes} хв`)
+      await remember($, 'target', say.events.focusDone, say.minutes(now.minutes))
     } else {
-      await remember($, 'cup', 'Перерву завершено', `${now.minutes} хв`)
+      await remember($, 'cup', say.events.breakDone, say.minutes(now.minutes))
     }
-    const text = now.phase === 'focus' ? `${now.minutes} хв роботи позаду. Час перепочити.` : 'Перерва скінчилася. Повертаємося?'
+    const text = now.phase === 'focus' ? say.focusOver(now.minutes) : say.breakOver
     $.ui.toast(text)
     await $.ui.notify(text, { title: TITLE, key: 'timer' })
   } else if (left !== now.left) {
@@ -496,28 +517,27 @@ const tick = async ($: EngineInterface) => {
   }
 }
 
-const untilText = (ms: number) => {
+const untilText = (ms: number, say: Words) => {
   const minutes = Math.max(0, Math.round(ms / MINUTE))
   const hours = Math.floor(minutes / 60)
 
   if (hours >= 24) {
-    return `${Math.floor(hours / 24)} дн ${hours % 24} год`
+    return say.until(Math.floor(hours / 24), hours % 24)
   }
 
-  return hours > 0 ? `${hours} год ${minutes % 60} хв` : `${minutes} хв`
+  return hours > 0 ? `${say.hours(hours)} ${say.minutes(minutes % 60)}` : say.minutes(minutes)
 }
-
-const LIMIT_LABELS: Record<string, string> = { five_hour: 'Ліміт на 5 годин', seven_day: 'Ліміт на тиждень' }
 
 const refreshUsage = async ($: EngineInterface) => {
   const { context, rateLimits } = await $.session.usage()
   const now = await $.clock.now()
+  const say = await words($)
   const next: Usage = {
     context: Math.round(context.percent ?? 0),
-    limits: rateLimits.filter(one => one.kind in LIMIT_LABELS).map(one => ({
+    limits: rateLimits.filter(one => one.kind in say.limitFull).map(one => ({
       kind: one.kind,
       percent: Math.round(one.percentUsed),
-      resets: one.resetsAt === undefined ? '' : untilText(Date.parse(one.resetsAt) - now),
+      resets: one.resetsAt === undefined ? '' : untilText(Date.parse(one.resetsAt) - now, say),
     })),
   }
   await update($, usage, () => next)
@@ -529,7 +549,10 @@ const shorten = (text: string, most: number) => (text.length > most ? `${text.sl
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'lofi', description: 'Відкрити панель «Lofi Space»' })
+    const mySettings = await heldSettings($)
+    await $.store.set('settings', mySettings)
+    await update($, settings, () => mySettings)
+    await $.command.register({ name: 'lofi', description: WORDS[mySettings.language].command })
     const heldNotes = (await heldList($, 'notes')).map(placed)
     await update($, notes, () => heldNotes)
     const strings = await heldLinks($)
@@ -542,15 +565,12 @@ export const register: Register = on => {
 
     const heldTime = await $.store.get('daytime')
     await update($, daytime, () => DAYTIMES.find(one => one.name === heldTime)?.name ?? 'auto')
-    const mySettings = await heldSettings($)
-    await update($, settings, () => mySettings)
     const myTasks = await heldTasks($)
     await update($, tasks, () => myTasks)
     await settle($)
     await syncMinute($)
     const heldSound = await $.store.get('sound')
     await update($, sound, () => SOUNDS.find(one => one === heldSound) ?? 'music')
-    // Один раз: тема без фону змінюється на живу, далі вибір лише за людиною.
     const heldLook = await $.store.get('look')
     const mine = LOOKS.find(one => one.name === heldLook) ?? LOOKS[0]!
     await update($, look, () => mine.name)
@@ -576,7 +596,9 @@ export const register: Register = on => {
   on('command.run', { command: 'lofi' }, async $ => {
     const isPlaced = await openPane($)
 
-    return { text: isPlaced ? 'Панель «Lofi Space» відкрито.' : 'Для панелі замало місця. Розширте вікно й спробуйте ще раз.' }
+    const say = await words($)
+
+    return { text: isPlaced ? say.opened : say.noRoom }
   })
 
   on('prompt.submit', async ($, e, next) => {
@@ -589,8 +611,9 @@ export const register: Register = on => {
     if (active.length === 0) {
       return next(e)
     }
-    const lines = MODES.filter(one => active.includes(one.name)).map(one => `- ${one.text}`)
-    const mine = `Режими відповіді, які людина ввімкнула у своїй панелі «${TITLE}»:\n${lines.join('\n')}`
+    const { language } = await read($, settings)
+    const lines = MODES.filter(one => active.includes(one.name)).map(one => `- ${one.text[language]}`)
+    const mine = `${WORDS[language].modesIntro(TITLE)}\n${lines.join('\n')}`
 
     return next({ ...e, context: [...(e.context ?? []), mine] })
   })
@@ -604,7 +627,8 @@ export const register: Register = on => {
       }
     } else {
       await onActivity($, { tokens }, true)
-      await remember($, 'chat', e.isAborted ? 'Відповідь зупинено' : 'Claude відповів')
+      const { events } = await words($)
+      await remember($, 'chat', e.isAborted ? events.answerStopped : events.answered)
 
       if (e.answer !== '') {
         await update($, answer, () => e.answer.slice(0, 20_000))
@@ -616,20 +640,21 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
-    const { scene } = e.props
+    const scene = e.props.scene.startsWith(SCENE) ? e.props.scene.slice(SCENE.length) : ''
     const still = STILLS[scene]
-    isSceneAsked = true
-    note(`backdrop asked: ${e.surface}, ${scene}`)
+    note(`backdrop asked: ${e.surface}, ${e.props.scene}`)
 
+    // Чужу сцену малює той плагін, чия вона.
     if (still === undefined || (e.surface !== 'desktop' && e.surface !== 'mobile')) {
       return next(e)
     }
+    isSceneAsked = true
     const { Shader, Svg } = $.ui.resolve(e)
     await read($, minute)
     const place = await read($, room)
     const sunny = { ...place, ...lightFor(await read($, daytime), new Date(await $.clock.now())) }
     // Поки відеокарта готує сцену, видно лише м'які барви цієї ж сцени.
-    const calm = <Svg source={still} alt="Фон теми" />
+    const calm = <Svg source={still} alt={(await words($)).scene} />
 
     switch (scene) {
       case 'waterfall': return <Shader module="./waterfall.ts" values={sunny}>{calm}</Shader>
@@ -657,7 +682,7 @@ export const register: Register = on => {
   })
 
   // Виділений текст можна приколоти на дошку правою кнопкою миші.
-  on('ui.render', { component: 'ContextMenu' }, ($, e, next) => {
+  on('ui.render', { component: 'ContextMenu' }, async ($, e, next) => {
     const chosen = e.props.selection?.text ?? ''
 
     if (chosen === '') {
@@ -665,7 +690,7 @@ export const register: Register = on => {
     }
     const { Button } = $.ui.resolve(e)
 
-    return <Button key="pin-selection" onPress={() => addNote($, chosen)}>Приколоти на дошку</Button>
+    return <Button key="pin-selection" onPress={() => addNote($, chosen)}>{(await words($)).pinSelection}</Button>
   })
 
   on('ui.message', async ($, e, next) => {
@@ -688,6 +713,8 @@ export const register: Register = on => {
     const now = await $.clock.now()
     watchScroll($, now, e.props.scroll.offset)
     const skin = SKINS[chosenLook]
+    const { language } = own
+    const say = WORDS[language]
     const face: Face = { phase: clock.phase, at: since === 0 ? now : since, endsAt: clock.endsAt, minutes: clock.minutes }
     const isShown = (name: BlockName) => !own.hidden.includes(name)
 
@@ -737,50 +764,50 @@ export const register: Register = on => {
     const remover = (id: string, remove: () => Promise<void>) =>
       drop === id
         ? row([
-          { share: 49, item: key(`keep-${id}`, 'Залишити', chip(skin, 235, 38, 'check', 'Залишити', false), () => update($, dropping, () => '')) },
-          { share: 49, item: key(`drop-${id}`, 'Видалити назавжди', chip(skin, 235, 38, '', 'Видалити назавжди', true), remove) },
+          { share: 49, item: key(`keep-${id}`, say.keep, chip(skin, 235, 38, 'check', say.keep, false), () => update($, dropping, () => '')) },
+          { share: 49, item: key(`drop-${id}`, say.removeForever, chip(skin, 235, 38, '', say.removeForever, true), remove) },
         ])
         : null
 
     const sounds = async () => {
       const heard = await read($, sound)
-      const place = PLACES[chosenLook]
+      const place = PLACES[chosenLook][language]
 
       const isLoud = heard !== 'off'
       const bars = [1, 2, 3, 4, 5].map(level => ({
         share: 6,
-        item: key(`volume-${level}`, `Гучність ${level} з 5`, volumeBar(skin, level, isLoud && level <= own.volume), () => chooseVolume($, level)),
+        item: key(`volume-${level}`, say.volume(level), volumeBar(skin, level, isLoud && level <= own.volume), () => chooseVolume($, level)),
       }))
 
       return block('sound', [
         row([
-          { share: 39, item: image(chip(skin, 187, 40, 'ear', place, false), `Звуки теми: ${place}`) },
-          { share: 9, item: key('sound-off', isLoud ? 'Вимкнути звук' : 'Увімкнути звук', chip(skin, 43, 40, isLoud ? 'loud' : 'mute', '', false), () => chooseSound($, isLoud ? 'off' : 'nature')) },
+          { share: 39, item: image(chip(skin, 187, 40, 'ear', place, false), say.soundsOf(place)) },
+          { share: 9, item: key('sound-off', isLoud ? say.soundOff : say.soundOn, chip(skin, 43, 40, isLoud ? 'loud' : 'mute', '', false), () => chooseSound($, isLoud ? 'off' : 'nature')) },
           ...bars,
-          { share: 21, item: key('sound-music', 'Музика', chip(skin, 101, 40, 'tune', 'Музика', heard === 'music'), () => chooseSound($, heard === 'music' ? 'nature' : 'music')) },
+          { share: 21, item: key('sound-music', say.music, chip(skin, 101, 40, 'tune', say.music, heard === 'music'), () => chooseSound($, heard === 'music' ? 'nature' : 'music')) },
         ]),
-        ...(isLoud ? [<Text dimColor size="caption">Щоб чути, увімкніть динамік у верхньому рядку цього чату.</Text>] : []),
+        ...(isLoud ? [<Text dimColor size="caption">{say.speaker}</Text>] : []),
       ])
     }
 
     const alarm = async () => {
       const minutes = await read($, preset)
       const isRunning = clock.phase !== 'idle'
-      const says = isRunning ? `${clock.phase === 'focus' ? 'Фокус' : 'Перерва'}: лишилося ${clock.left} хв` : `Таймер на ${minutes} хв`
-      const choices = ([[25, '25 хв'], [50, '50 хв'], [5, 'Пауза']] as const).map(([value, label]) => ({
+      const says = isRunning ? say.timerLeft(clock.phase === 'focus', clock.left) : say.timerFor(minutes)
+      const choices = ([[25, say.minutes(25)], [50, say.minutes(50)], [5, say.pause]] as const).map(([value, label]) => ({
         share: 33,
-        item: key(`preset-${value}`, value === 5 ? 'Перерва 5 хв' : label, chip(skin, 72, 38, '', label, value === minutes), () => update($, preset, () => value)),
+        item: key(`preset-${value}`, value === 5 ? say.pauseFull : label, chip(skin, 72, 38, '', label, value === minutes), () => update($, preset, () => value)),
       }))
 
       return block('timer', [
-        image(heading(skin, 'timer', 'Таймер фокусу', isRunning ? (clock.phase === 'focus' ? 'триває' : 'перерва') : ''), 'Таймер фокусу'),
+        image(heading(skin, 'timer', say.timer, isRunning ? say.timerState(clock.phase === 'focus') : ''), say.timer),
         <Box justifyContent="space-between" alignItems="center">
           <Box flexDirection="column" width="52%">{shown({ kind: 'time', look: chosenLook, face, preset: minutes }, says)}</Box>
           <Box flexDirection="column" gap="xs" width="46%">
             {row(choices)}
             {isRunning
-              ? key('stop', 'Зупинити', bigButton(skin, 222, 'stop', 'Зупинити'), () => stopTimer($))
-              : key('start', 'Почати', bigButton(skin, 222, 'play', 'Почати'), () => startTimer($, minutes === 5 ? 'break' : 'focus', minutes))}
+              ? key('stop', say.stop, bigButton(skin, 222, 'stop', say.stop), () => stopTimer($))
+              : key('start', say.start, bigButton(skin, 222, 'play', say.start), () => startTimer($, minutes === 5 ? 'break' : 'focus', minutes))}
           </Box>
         </Box>,
       ])
@@ -793,22 +820,22 @@ export const register: Register = on => {
       const sorted = [...mine.filter(one => one.doneDay === ''), ...done]
 
       return block('goal', [
-        image(heading(skin, 'list', 'Список справ', mine.length > 0 ? `${done.length} з ${mine.length}` : ''), `Список справ: зроблено ${done.length} з ${mine.length}`),
+        image(heading(skin, 'list', say.tasks, mine.length > 0 ? say.tasksDone(done.length, mine.length) : ''), say.tasksFull(done.length, mine.length)),
         ...sorted.map(one => {
           const isDone = one.doneDay !== ''
 
           return (
             <Box flexDirection="column" gap="xs">
               {row([
-                { share: 76, item: key(`task-${one.id}`, isDone ? `Зроблено: ${one.text}` : one.text, taskRow(skin, 365, one.text, isDone), () => toggleTask($, one.id)) },
-                { share: 11, item: key(`task-ask-${one.id}`, 'Вставити в повідомлення', chip(skin, 53, 42, 'chat', '', false), () => fill(one.text)) },
-                { share: 11, item: key(`ask-drop-${one.id}`, 'Видалити', chip(skin, 53, 42, 'cut', '', drop === one.id), () => update($, dropping, () => (drop === one.id ? '' : one.id))) },
+                { share: 76, item: key(`task-${one.id}`, isDone ? say.taskDone(one.text) : one.text, taskRow(skin, 365, one.text, isDone), () => toggleTask($, one.id)) },
+                { share: 11, item: key(`task-ask-${one.id}`, say.insert, chip(skin, 53, 42, 'chat', '', false), () => fill(one.text)) },
+                { share: 11, item: key(`ask-drop-${one.id}`, say.remove, chip(skin, 53, 42, 'cut', '', drop === one.id), () => update($, dropping, () => (drop === one.id ? '' : one.id))) },
               ])}
               {remover(one.id, () => changeTasks($, all => all.filter(other => other.id !== one.id)))}
             </Box>
           )
         }),
-        <Input key="new-task" placeholder="Нова справа" submitLabel="додати" value="" onSubmit={value => addTask($, value)} />,
+        <Input key="new-task" placeholder={say.newTask} submitLabel={say.add} value="" onSubmit={value => addTask($, value)} />,
       ])
     }
 
@@ -817,40 +844,40 @@ export const register: Register = on => {
       const lit = MODES.filter(one => active.includes(one.name))
 
       return block('modes', [
-        image(heading(skin, 'chat', 'Стиль відповіді', lit.length > 0 ? `увімкнено ${lit.length}` : ''), 'Стиль відповіді'),
+        image(heading(skin, 'chat', say.style, lit.length > 0 ? say.styleOn(lit.length) : ''), say.style),
         ...inRows(3, 33, MODES.map(one => {
           const isOn = active.includes(one.name)
 
-          return key(`mode-${one.name}`, isOn ? `${one.label}, увімкнено` : one.label, chip(skin, 156, 40, one.icon, one.label, isOn), () => toggleMode($, one.name))
+          return key(`mode-${one.name}`, isOn ? `${one.label[language]}, ${say.isOn}` : one.label[language], chip(skin, 156, 40, one.icon, one.label[language], isOn), () => toggleMode($, one.name))
         })),
-        <Text size="caption" color={skin.dim}>{lit.length > 0 ? lit.map(one => one.text).join(' ') : 'Натисніть, і Claude так відповідатиме на кожне повідомлення.'}</Text>,
+        <Text size="caption" color={skin.dim}>{lit.length > 0 ? lit.map(one => one.text[language]).join(' ') : say.styleHint}</Text>,
       ])
     }
 
     const quick = () => block('actions', [
-      image(heading(skin, 'bolt', 'Швидкі дії'), 'Швидкі дії'),
-      ...PROMPTS.flatMap(({ items }) => inRows(3, 33, items.map(one => key(`prompt-${one.label}`, one.label, tile(skin, one.icon, one.label), async () => {
-        await fill(one.text)
-        await remember($, one.icon, one.label)
-      })))),
-      <Text size="caption" color={skin.dim}>Початок запиту з’явиться в полі вводу. Допишіть своє й надішліть.</Text>,
+      image(heading(skin, 'bolt', say.actions), say.actions),
+      ...inRows(3, 33, PROMPTS.map(one => key(`prompt-${one.icon}`, one.label[language], tile(skin, one.icon, one.label[language]), async () => {
+        await fill(one.text[language])
+        await remember($, one.icon, one.label[language])
+      }))),
+      <Text size="caption" color={skin.dim}>{say.actionsHint}</Text>,
     ])
 
     const saved = async () => {
       const mine = await read($, prompts)
 
       return block('mine', [
-        image(heading(skin, 'star', 'Мої запити', mine.length > 0 ? String(mine.length) : ''), 'Мої запити'),
+        image(heading(skin, 'star', say.mine, mine.length > 0 ? String(mine.length) : ''), say.mine),
         ...mine.map(one => (
           <Box flexDirection="column" gap="xs">
             {row([
               { share: 88, item: key(`mine-${one.id}`, shorten(one.text, 60), chip(skin, 422, 40, 'star', one.text, false), () => fill(one.text)) },
-              { share: 11, item: key(`ask-drop-${one.id}`, 'Видалити', chip(skin, 53, 40, 'cut', '', drop === one.id), () => update($, dropping, () => (drop === one.id ? '' : one.id))) },
+              { share: 11, item: key(`ask-drop-${one.id}`, say.remove, chip(skin, 53, 40, 'cut', '', drop === one.id), () => update($, dropping, () => (drop === one.id ? '' : one.id))) },
             ])}
             {remover(one.id, () => changePrompts($, all => all.filter(other => other.id !== one.id)))}
           </Box>
         )),
-        <Input key="new-prompt" placeholder="Запит, який часто пишете" submitLabel="зберегти" value="" onSubmit={value => addPrompt($, value)} />,
+        <Input key="new-prompt" placeholder={say.minePlaceholder} submitLabel={say.save} value="" onSubmit={value => addPrompt($, value)} />,
       ])
     }
 
@@ -858,25 +885,25 @@ export const register: Register = on => {
       const used = await read($, usage)
       const today = kept.days[dayKey(now)] ?? NO_DAY
       const path = { day: today, chat: kept.chat, streak: streakOf(kept.days, dayKey(now)), all: totalDays(kept.days), heat: heatOf(kept.days, dayKey(now)) }
-      const limitWords = used.limits.map(one => `${LIMIT_LABELS[one.kind] ?? one.kind}: ${one.percent}%${one.resets === '' ? '' : `, оновиться через ${one.resets}`}.`)
+      const latest = kept.events.slice(0, 4).map(one => translated(one, language))
+      const limitWords = used.limits.map(one => `${say.limitFull[one.kind] ?? one.kind}: ${one.percent}%${one.resets === '' ? '' : `, ${say.resets(one.resets)}`}.`)
 
       return (
         <Box flexDirection="column" gap="md">
           {await sounds()}
           {await alarm()}
-          {block('today', [shown({ kind: 'today', look: chosenLook, day: today, goal: own.hours }, `Сьогодні: фокус ${spanText(today.focus)}, запитів ${today.prompts}, токенів ${countText(today.tokens)}.`)])}
+          {block('today', [shown({ kind: 'today', look: chosenLook, language, day: today, goal: own.hours }, say.todayFull(say.span(today.focus), today.prompts, say.count(today.tokens)))])}
           {await chores()}
           {await styles()}
           {quick()}
           {await saved()}
-          {block('events', [shown({ kind: 'events', look: chosenLook, events: kept.events.slice(0, 4), today: dayKey(now) }, `Останні події: ${kept.events.slice(0, 4).map(one => `${clockText(one.at)} ${one.text}`).join('; ')}`)])}
+          {block('events', [shown({ kind: 'events', look: chosenLook, language, events: latest, today: dayKey(now) }, `${say.recent}: ${latest.map(one => `${clockText(one.at)} ${one.text}`).join('; ')}`)])}
           {block('limits', [
-            shown({ kind: 'limits', look: chosenLook, usage: used }, [...limitWords, `Розмова заповнена на ${used.context}%.`].join(' ')),
-            ...(used.context >= 70 ? [key('compact', 'Стиснути розмову', longButton(skin, 'layers', 'Стиснути розмову: вставити /compact'), () => fill('/compact'))] : []),
+            shown({ kind: 'limits', look: chosenLook, language, usage: used }, [...limitWords, say.talkFull(used.context)].join(' ')),
+            ...(used.context >= 70 ? [key('compact', say.compact, longButton(skin, 'layers', say.compactLong), () => fill('/compact'))] : []),
           ])}
-          {block('path', [shown({ kind: 'path', look: chosenLook, path }, (
-            `Днів поспіль: ${path.streak}, усього днів: ${path.all}. Сьогодні за роботою ${spanText(today.active)}. ` +
-            `Цей чат: ${spanText(kept.chat.active)}, запитів ${kept.chat.prompts}, токенів ${countText(kept.chat.tokens)}.`
+          {block('path', [shown({ kind: 'path', look: chosenLook, language, path }, (
+            `${say.pathFull(path.streak, path.all, say.span(today.active))} ${say.chatFull(say.span(kept.chat.active), kept.chat.prompts, say.count(kept.chat.tokens))}`
           ))])}
         </Box>
       )
@@ -907,30 +934,28 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column" gap="md">
           <Box flexDirection="column" gap="xs">
-            {image(heading(skin, 'pin', 'Дошка нотаток', list.length > 0 ? `${list.length} ${plural(list.length, 'картка', 'картки', 'карток')}` : ''), 'Дошка нотаток')}
+            {image(heading(skin, 'pin', say.board, list.length > 0 ? say.cards(list.length) : ''), say.board)}
             {cork()}
             <Text size="caption" color={skin.dim}>
-              {list.length === 0
-                ? 'Дошка порожня. Запишіть першу думку внизу, і вона з’явиться тут.'
-                : 'Тягніть картку, щоб пересунути. Тягніть від червоної шпильки до іншої картки, щоб з’єднати їх ниткою.'}
+              {list.length === 0 ? say.boardEmpty : say.boardHint}
             </Text>
           </Box>
           {current && (
             <Box flexDirection="column" gap="xs">
-              {image(heading(skin, 'notes', 'Вибрана картка', group.length > 1 ? `зв’язків ${group.length - 1}` : ''), 'Вибрана картка')}
+              {image(heading(skin, 'notes', say.chosen, group.length > 1 ? say.strings(group.length - 1) : ''), say.chosen)}
               <Box padding="sm" backgroundColor={skin.card}><Text color={skin.text}>{shorten(current.text, 280)}</Text></Box>
               {row([
-                { share: 33, item: key('send-note', 'До Claude', chip(skin, 156, 40, 'chat', 'До Claude', true), () => fill(current.text)) },
-                { share: 33, item: group.length > 1 ? key('send-group', `Разом зі зв’язаними (${group.length})`, chip(skin, 156, 40, 'layers', `Усі разом ${group.length}`, false), () => fill(gather(group, strings))) : null },
-                { share: 33, item: key(`ask-drop-${current.id}`, 'Видалити', chip(skin, 156, 40, 'cut', 'Видалити', false), () => update($, dropping, () => current.id)) },
+                { share: 33, item: key('send-note', say.toClaude, chip(skin, 156, 40, 'chat', say.toClaude, true), () => fill(current.text)) },
+                { share: 33, item: group.length > 1 ? key('send-group', say.withLinked(group.length), chip(skin, 156, 40, 'layers', say.allTogether(group.length), false), () => fill(gather(group, strings, say))) : null },
+                { share: 33, item: key(`ask-drop-${current.id}`, say.remove, chip(skin, 156, 40, 'cut', say.remove, false), () => update($, dropping, () => current.id)) },
               ])}
               {remover(current.id, () => dropNote($, current.id))}
             </Box>
           )}
           <Box flexDirection="column" gap="xs">
-            {image(heading(skin, 'pencil', 'Нова нотатка'), 'Нова нотатка')}
-            <Input key="new-note" placeholder="Думка, доказ, ідея…" submitLabel="приколоти" rows={3} value="" onSubmit={value => addNote($, value)} />
-            {last !== '' && key('save-answer', 'Приколоти останню відповідь Claude', longButton(skin, 'pin', 'Приколоти останню відповідь Claude'), () => addNote($, last))}
+            {image(heading(skin, 'pencil', say.newNote), say.newNote)}
+            <Input key="new-note" placeholder={say.notePlaceholder} submitLabel={say.pin} rows={3} value="" onSubmit={value => addNote($, value)} />
+            {last !== '' && key('save-answer', say.pinAnswer, longButton(skin, 'pin', say.pinAnswer), () => addNote($, last))}
           </Box>
         </Box>
       )
@@ -942,17 +967,17 @@ export const register: Register = on => {
 
       return (
         <Box flexDirection="column" gap="md">
-          {problem !== '' && <Text color="warning">{problem}</Text>}
+          {problem !== '' && <Text color="warning">{say.noScene}</Text>}
           {SUNLIT.includes(chosenLook) && (
             <Box flexDirection="column" gap="xs">
-              {image(heading(skin, 'clock', 'День і ніч'), 'День і ніч')}
-              {inRows(3, 33, DAYTIMES.map(one => key(`time-${one.name}`, one.label, chip(skin, 156, 38, '', one.label, one.name === time), () => chooseDaytime($, one.name))))}
-              <Text size="caption" color={skin.dim}>{time === 'auto' ? 'Зараз фон іде за годинником.' : 'Час зупинено. «Як за вікном» поверне справжній.'}</Text>
+              {image(heading(skin, 'clock', say.daytime), say.daytime)}
+              {inRows(3, 33, DAYTIMES.map(one => key(`time-${one.name}`, one.label[language], chip(skin, 156, 38, '', one.label[language], one.name === time), () => chooseDaytime($, one.name))))}
+              <Text size="caption" color={skin.dim}>{time === 'auto' ? say.byClock : say.fixedTime}</Text>
             </Box>
           )}
           <Box flexDirection="column" gap="xs">
-            {image(heading(skin, 'look', 'Теми'), 'Теми')}
-            {LOOKS.map(({ name, label }) => key(`look-${name}`, name === chosenLook ? `${label}, увімкнено` : label, themeCard(name, label, name === chosenLook), () => chooseLook($, name)))}
+            {image(heading(skin, 'look', say.themes), say.themes)}
+            {LOOKS.map(({ name, label }) => key(`look-${name}`, name === chosenLook ? `${label[language]}, ${say.isOn}` : label[language], themeCard(name, label[language], name === chosenLook, say.isOn), () => chooseLook($, name)))}
           </Box>
         </Box>
       )
@@ -961,25 +986,32 @@ export const register: Register = on => {
     const tuning = () => (
       <Box flexDirection="column" gap="md">
         <Box flexDirection="column" gap="xs">
-          {image(heading(skin, 'list', 'Що показувати'), 'Що показувати')}
+          {image(heading(skin, 'chat', 'Мова · Language'), 'Мова · Language')}
+          {row(LANGUAGES.map(one => ({
+            share: 49,
+            item: key(`language-${one.name}`, one.name === language ? `${one.label}, ${say.isOn}` : one.label, chip(skin, 235, 40, '', one.label, one.name === language), () => chooseLanguage($, one.name)),
+          })))}
+        </Box>
+        <Box flexDirection="column" gap="xs">
+          {image(heading(skin, 'list', say.show), say.show)}
           {inRows(2, 49, BLOCKS.map(one => {
             const isOn = isShown(one.name)
 
-            return key(`block-${one.name}`, isOn ? `${one.label}, показано` : `${one.label}, сховано`, tabButton(skin, 236, isOn ? 'check' : 'mute', one.label, isOn), () => (
+            return key(`block-${one.name}`, `${one.label[language]}, ${isOn ? say.shown : say.hidden}`, tabButton(skin, 236, isOn ? 'check' : 'mute', one.label[language], isOn), () => (
               changeSettings($, was => ({ ...was, hidden: isOn ? [...was.hidden, one.name] : was.hidden.filter(other => other !== one.name) }))
             ))
           }))}
         </Box>
         <Box flexDirection="column" gap="xs">
-          {image(heading(skin, 'target', 'Ціль фокусу на день'), 'Ціль фокусу на день')}
+          {image(heading(skin, 'target', say.focusGoal), say.focusGoal)}
           {row([1, 2, 3, 4].map(hours => ({
             share: 24,
-            item: key(`hours-${hours}`, `${hours} год`, chip(skin, 117, 40, '', `${hours} год`, own.hours === hours), () => changeSettings($, was => ({ ...was, hours }))),
+            item: key(`hours-${hours}`, say.hours(hours), chip(skin, 117, 40, '', say.hours(hours), own.hours === hours), () => changeSettings($, was => ({ ...was, hours }))),
           })))}
         </Box>
         <Box flexDirection="column" gap="xs">
-          {image(heading(skin, 'cup', 'Нагадування про відпочинок'), 'Нагадування про відпочинок')}
-          {key('rest', own.isRestTold ? 'Нагадувати, увімкнено' : 'Нагадувати, вимкнено', tabButton(skin, 480, own.isRestTold ? 'check' : 'mute', own.isRestTold ? 'Нагадую через 1,5 год без перерви' : 'Нагадування вимкнено', own.isRestTold), () => (
+          {image(heading(skin, 'cup', say.rest), say.rest)}
+          {key('rest', own.isRestTold ? say.restOn : say.restOff, tabButton(skin, 480, own.isRestTold ? 'check' : 'mute', own.isRestTold ? say.restSays : say.restSilent, own.isRestTold), () => (
             changeSettings($, was => ({ ...was, isRestTold: !was.isRestTold }))
           ))}
         </Box>
@@ -988,7 +1020,7 @@ export const register: Register = on => {
 
     const tabs = TABS.map(one => ({
       share: one.share,
-      item: key(`tab-${one.name}`, one.label, tabButton(skin, Math.round(one.share * 4.8), one.icon, one.name === 'settings' ? '' : one.label, one.name === open), () => openTab($, one.name)),
+      item: key(`tab-${one.name}`, say.tabs[one.name], tabButton(skin, Math.round(one.share * 4.8), one.icon, one.name === 'settings' ? '' : say.tabs[one.name], one.name === open), () => openTab($, one.name)),
     }))
     const head = shown({ kind: 'head', look: chosenLook, face }, TITLE)
     const body = open === 'work' ? await work() : open === 'notes' ? await notebook() : open === 'look' ? await looks() : tuning()

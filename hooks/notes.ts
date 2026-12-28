@@ -1,4 +1,5 @@
 import type { Link, Note, Prompt } from '../types'
+import type { Words } from './words'
 
 // Нові картки лягають рядами з невеликим зсувом, як приколоті рукою.
 export const placed = (one: Prompt & Partial<Note>, index: number): Note => ({
@@ -28,9 +29,9 @@ export const groupOf = (notes: Note[], links: Link[], start: string): Note[] => 
   return notes.filter(one => seen.has(one.id))
 }
 
-export const gather = (group: Note[], links: Link[]): string => {
+export const gather = (group: Note[], links: Link[], say: Words): string => {
   const place = new Map(group.map((one, i) => [one.id, i + 1]))
-  const pairs = links.filter(([a, b]) => place.has(a) && place.has(b)).map(([a, b]) => `${place.get(a)} і ${place.get(b)}`)
+  const pairs = links.filter(([a, b]) => place.has(a) && place.has(b)).map(([a, b]) => `${place.get(a)} ${say.and} ${place.get(b)}`)
 
-  return `Мої пов'язані нотатки:\n${group.map((one, i) => `${i + 1}. ${one.text}`).join('\n')}\nЗ'єднано: ${pairs.join('; ')}.\n\n`
+  return `${say.linked}\n${group.map((one, i) => `${i + 1}. ${one.text}`).join('\n')}\n${say.joined(pairs.join('; '))}\n\n`
 }
