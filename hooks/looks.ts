@@ -34,6 +34,16 @@ export const SCENE = 'lofi-space-'
 
 export type Look = { name: LookName; label: Record<Language, string>; icon: string; theme: ThemeSetArgs }
 
+// Аркуш журналу з бортового принтера: кутики вгорі й риска, на якій закінчується запис.
+const LOG_SHEET = {
+  viewBox: [80, 64], slice: 20,
+  paths: [
+    { d: 'M0 0h80v64h-80z', color: '#d2caaf' },
+    { d: 'M7 7h12v2h-10v9h-2zM73 7h-12v2h10v9h2z', color: '#8f7f5c' },
+    { d: 'M0 62.500h80v1.500h-80z', color: '#a89c7c' },
+  ],
+} as const
+
 export const LOOKS: Look[] = [
   {
     name: 'waterfall', icon: '🌊', label: { uk: 'Водоспад', en: 'Waterfall' },
@@ -67,13 +77,13 @@ export const LOOKS: Look[] = [
     name: 'signal', icon: '📡', label: { uk: 'Сигнал', en: 'Signal' },
     theme: {
       colors: palette('Сигнал', { accent: '#c8343c', danger: '#d8582f', success: '#4d9a8f', warning: '#c98a2e', pro: '#8f7fb8' },
-        { dark: ['#0d0a10', '#151018', '#1c151f', '#231a26', '#f0e4e0', '#cdbbbb', '#a8959a'] }),
-      backdrop: { scene: `${SCENE}signal`, glass: { blur: 1, tint: '#0d0a10', opacity: 0.44 } },
+        { dark: ['#0b0e11', '#11161a', '#171d22', '#1e262c', '#e6ebec', '#b8c4c9', '#92a0a7'] }),
+      backdrop: { scene: `${SCENE}signal`, glass: { blur: 0, tint: '#0b0e11', opacity: 0.3 } },
       style: {
-        Heading: { fontFamily: ['mono'], color: '#ff8a7d' },
-        UserMessage: { backgroundColor: '#3a141d', color: '#ffe9e4', radius: 2, borderColor: '#c8343c', paddingX: 14, paddingY: 10 },
-        AssistantMessage: { backgroundColor: '#120d15c8', color: '#f0e4e0', radius: 2, paddingX: 14, paddingY: 10 },
-        ToolUse: { backgroundColor: '#120d15c8', color: '#cdbbbb', fontFamily: ['mono'], radius: 2, paddingX: 8 },
+        Heading: { fontFamily: ['mono'], color: '#ff7466' },
+        UserMessage: { backgroundColor: '#741a1c', color: '#fff0ec', radius: 1, borderColor: '#d8443a', paddingX: 14, paddingY: 10 },
+        AssistantMessage: { backgroundColor: '#0d1115dc', color: '#e6ebec', radius: 1, paddingX: 14, paddingY: 10 },
+        ToolUse: { backgroundColor: '#0d1115dc', color: '#b8c4c9', fontFamily: ['mono'], radius: 1, paddingX: 8 },
       },
     },
   },
@@ -129,6 +139,52 @@ export const LOOKS: Look[] = [
         UserMessage: { backgroundColor: '#1d4666d9', color: '#eef7fb', radius: 10, paddingX: 14, paddingY: 10 },
         AssistantMessage: { backgroundColor: '#0b1628c8', color: '#e9f2fa', radius: 10, paddingX: 14, paddingY: 10 },
         ToolUse: { backgroundColor: '#0b1628c8', color: '#cfdfee', radius: 8, paddingX: 8 },
+      },
+    },
+  },
+  {
+    name: 'train', icon: '🚂', label: { uk: 'Нічний потяг', en: 'Night Train' },
+    theme: {
+      colors: palette('Нічний потяг', { accent: '#c47a3c', danger: '#cc5048', success: '#4f9a7c', warning: '#d2a040', pro: '#8f86cc' },
+        { dark: ['#150e18', '#1e1522', '#281c2c', '#322436', '#f7ebe2', '#d8c4bd', '#b39c9c'] }),
+      backdrop: { scene: `${SCENE}train`, glass: { blur: 1, tint: '#150e18', opacity: 0.42 } },
+      style: {
+        Heading: { fontFamily: ['serif'], color: '#ffc68a' },
+        UserMessage: { backgroundColor: '#5c3024e0', color: '#fff3e8', radius: 10, paddingX: 14, paddingY: 10 },
+        AssistantMessage: { backgroundColor: '#170f1cc8', color: '#f7ebe2', radius: 10, paddingX: 14, paddingY: 10 },
+        ToolUse: { backgroundColor: '#170f1cc8', color: '#d8c4bd', radius: 8, paddingX: 8 },
+      },
+    },
+  },
+  {
+    name: 'deep', icon: '🐙', label: { uk: 'Підводна станція', en: 'Underwater Station' },
+    theme: {
+      colors: palette('Підводна станція', { accent: '#2f8fb0', danger: '#d25a68', success: '#3f9e8a', warning: '#cf9a48', pro: '#a07ad0' },
+        { dark: ['#071a26', '#0c2433', '#122f40', '#183a4d', '#e6f6fa', '#bcd9e2', '#94b6c4'] }),
+      backdrop: { scene: `${SCENE}deep`, glass: { blur: 1, tint: '#071a26', opacity: 0.4 } },
+      style: {
+        Heading: { color: '#8df0e6' },
+        UserMessage: { backgroundColor: '#14566fdc', color: '#effbfd', radius: 18, paddingX: 16, paddingY: 10 },
+        AssistantMessage: { backgroundColor: '#07202ec8', color: '#e6f6fa', radius: 18, paddingX: 16, paddingY: 10 },
+        ToolUse: { backgroundColor: '#07202ec8', color: '#bcd9e2', radius: 12, paddingX: 10 },
+      },
+    },
+  },
+  {
+    name: 'cruiser', icon: '📟', label: { uk: 'Зоряний крейсер', en: 'Star Cruiser' },
+    theme: {
+      colors: palette('Зоряний крейсер', { accent: '#a8431a', danger: '#a82a22', success: '#2f6a48', warning: '#8a5a10', pro: '#6a4a8a' },
+        { light: ['#cdc19c', '#d8cdab', '#e4dbbf', '#e4dbbf', '#2a1a0e', '#49361f', '#59452b'] }),
+      backdrop: { scene: `${SCENE}cruiser`, glass: { blur: 0, tint: '#d2caaf', opacity: 0 } },
+      style: {
+        Text: { fontFamily: ['mono'], fontSize: 14, lineHeight: 22 },
+        Heading: { fontFamily: ['mono'], color: '#86290c', fontWeight: 'bold', letterSpacing: 1 },
+        UserMessage: {
+          fill: { gradient: { stops: ['#b04a1c', '#98390f'], angle: 180 } }, backgroundColor: '#a4411a', color: '#fff3dc',
+          radius: 12, borderColor: '#f0e6ca', borderWidth: 2, shadow: { y: 2, blur: 6, color: '#2a1a0e66' }, paddingX: 16, paddingY: 11,
+        },
+        AssistantMessage: { fill: { vector: LOG_SHEET }, backgroundColor: '#d2caaf', color: '#33200f', paddingX: 26, paddingY: 18 },
+        ToolUse: { fontFamily: ['mono'], backgroundColor: '#10231c', color: '#9af0b8', radius: 6, borderColor: '#8d979b', borderWidth: 1, paddingX: 10 },
       },
     },
   },

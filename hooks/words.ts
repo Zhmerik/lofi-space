@@ -130,6 +130,12 @@ const UK = {
   restOff: 'Нагадувати, вимкнено',
   restSays: 'Нагадую через 1,5 год без перерви',
   restSilent: 'Нагадування вимкнено',
+
+  // Паперова стрічка збоку чату: місця мало, тож слова короткі й великими літерами.
+  screen: {
+    thinks: 'ПИШЕ ВІДПОВІДЬ', last: 'ВІДПОВІВ', ready: 'ГОТОВИЙ ДО РОБОТИ', answered: 'ВІДПОВІДЬ', stopped: 'ЗУПИНЕНО',
+    second: 'С', minute: 'ХВ', hour: 'ГОД', ago: 'ТОМУ', now: 'ЩОЙНО',
+  },
 }
 
 export type Words = typeof UK
@@ -264,6 +270,11 @@ const EN: Words = {
   restOff: 'Remind me, off',
   restSays: 'Reminds you after 1.5 h without a break',
   restSilent: 'Reminders are off',
+
+  screen: {
+    thinks: 'WRITING', last: 'ANSWERED', ready: 'READY TO WORK', answered: 'ANSWER', stopped: 'STOPPED',
+    second: 'S', minute: 'MIN', hour: 'H', ago: 'AGO', now: 'JUST NOW',
+  },
 }
 
 export const WORDS: Record<Language, Words> = { uk: UK, en: EN }

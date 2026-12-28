@@ -6,7 +6,7 @@ LEAF = ramp('#0d2a18', '#174a24', '#2f7a34', '#5aa844', '#a8d860')
 DARK = ramp('#07080c', '#11141c', '#1e232e', '#343b4a', '#66708a')
 WOOD = ramp('#1a0d08', '#3a1f12', '#55301b', '#7a4a28', '#a56c3a')
 def view(a, name, box):
-    im = Image.open({'waterfall': 'wf.png', 'castle': 'cn.png'}.get(name, f'f-{name}.png')).convert('RGB')
+    im = Image.open({'waterfall': 'wf.png', 'castle': 'cn.png', 'train': 'head-train.png', 'deep': 'head-deep.png'}.get(name, f'f-{name}.png')).convert('RGB')
     x, y, w = box; h = w*(66 if name == 'castle' else 62)/W
     im = im.crop((x, y, x+w, int(y+h))).resize((W, 66 if name == 'castle' else 62), Image.BOX); n = im.height; a.c[:n] = np.asarray(im, float); a.a[:n] = True
 def waterfall(b, f):
@@ -50,25 +50,25 @@ def castle(b, f):
     f.px([(183, 66), (184, 66), (190, 66), (191, 66)], '#e8a030')
     clock(f, ramp('#0c1430', '#1e2c54', '#34487c', '#5674ac', '#a8c8ee'), '#050c1e'); f.glow(26, 30, 80, 50, '#ffc060', .5)
 def signal(b, f):
-    view(b, 'signal', (640, 110, 1200))
-    r = ramp('#0a0709', '#1c1418', '#30232a', '#4c3a42', '#84686e')
+    view(b, 'signal', (30, 18, 640))
+    r = ramp('#07090b', '#141a1e', '#232c32', '#3b4850', '#76878f')
     wall = ~mask(lambda p: (p.box(46, 6, 70, 54, 12), p.box(124, 6, 92, 54, 12))); wall[66:] = False
     f.flat(wall, r[2]); f.flat(wall & ((XX % 41 == 0) | (YY == 3)), r[1])
     ring = wall & mask(lambda p: (p.box(43, 3, 76, 60, 14), p.box(121, 3, 98, 60, 14))); f.vol(ring, r, depth=3, rim=r[4])
-    f.px([(x, y) for x in (44, 80, 117, 122, 170, 217) for y in (20, 46)], '#c8a0a0'); f.box(0, 5, 42, 1, '#c8343c'); f.box(0, 7, 42, 1, '#7a1f28')
+    f.px([(x, y) for x in (44, 80, 117, 122, 170, 217) for y in (20, 46)], '#a9b8be'); f.box(0, 5, 42, 1, '#c8343c'); f.box(0, 7, 42, 1, '#7a1f28')
     desk(f, 66, r, False)
     for x in range(4, W, 9): f.box(x, 71, 5, 2, ['#c8343c', r[3], r[3], '#c98a2e', r[3], '#4d9a8f'][x//9 % 6])
     # монітор
-    m = ramp('#141012', '#2c2428', '#4a3e42', '#74646a', '#b09a9c')
+    m = ramp('#101417', '#242c31', '#3f4a51', '#67757d', '#a5b3b9')
     f.vol(mask(lambda p: (p.box(4, 26, 38, 32, 4), p.box(14, 58, 18, 4), p.box(9, 62, 28, 4, 1))), m, depth=5, rim=m[4]); f.flat(mask(lambda p: p.box(8, 30, 30, 22, 3)), '#1a0508')
     f.px([(8+i, y) for i in range(1, 29, 4) for y in range(31, 52)]+[(x, 31+j) for j in range(1, 21, 4) for x in range(9, 38)], '#33090f'); f.px([(34, 55), (36, 55)], '#ff5a48')
     # маячок
     f.vol(mask(lambda p: p.box(56, 57, 16, 9, 2)), m, depth=4, rim=m[4]); f.vol(mask(lambda p: (p.box(58, 45, 12, 12, 2), p.ell(64, 46, 6, 6))), ramp('#5a0a12', '#a01824', '#e03a3c', '#ff7a62', '#ffd0b8'), depth=6, rim='#ffc8b0')
     # шолом
-    w = ramp('#4a3c44', '#7c6a70', '#b4a0a0', '#e0d0cc', '#fff4ee')
+    w = ramp('#3a444a', '#66747b', '#9eacb2', '#d2dbde', '#f6fafa')
     f.vol(mask(lambda p: p.ell(184, 63, 21, 5)), w, depth=4); f.vol(mask(lambda p: p.ell(184, 46, 20, 19)), w, depth=13, rim='#fff4ee')
     f.vol(mask(lambda p: p.box(168, 34, 26, 22, 10)), m, depth=3); f.vol(mask(lambda p: p.box(170, 36, 22, 18, 8)), ramp('#12060a', '#2c0a12', '#5a121c', '#a8282e', '#ff7a5c'), .6, .7, 8)
-    f.px([(174+i, 40-i//3) for i in range(9)]+[(173, 42), (173, 43)], '#ffd0c0'); f.box(199, 40, 5, 11, '#c8343c'); f.box(199, 40, 5, 1, '#ff8a7d'); f.box(196, 58, 7, 2, '#c8343c')
+    f.px([(174+i, 40-i//3) for i in range(9)]+[(173, 42), (173, 43)], '#ffd8cc'); f.box(199, 40, 5, 11, '#c8343c'); f.box(199, 40, 5, 1, '#ff8a7d'); f.box(196, 58, 7, 2, '#c8343c')
     mug(f, 142, ramp('#3a0a10', '#6e1820', '#a82c34', '#d8545a', '#ffa8a0')); clock(f, m, '#160407'); f.glow(64, 46, 46, 30, '#ff3a30', .42)
 def noir(b, f):
     view(b, 'noir', (560, 60, 1360))
@@ -136,7 +136,99 @@ def midnight(b, f):
     p = np.pad(gl, 1); e = gl & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]); f.c[e] = hx('#8ccfe0'); f.box(158, 41, 26, 1, '#d8f4fa'); f.box(210, 45, 6, 11, '#a87848'); f.box(210, 45, 6, 1, '#d8a870')
     f.vol(mask(lambda p: (p.box(158, 61, 6, 6), p.box(188, 61, 6, 6), p.box(154, 64, 46, 3, 1))), WOOD, depth=3, rim=WOOD[4])
     clock(f, ramp('#0a121c', '#1c2f42', '#345068', '#5c8098', '#b0d4e4'), '#030b12'); f.glow(25, 40, 66, 46, '#ffc060', .5)
-MAKE = {'waterfall': waterfall, 'castle': castle, 'signal': signal, 'noir': noir, 'eternal': eternal, 'pixel-night': pixel, 'midnight': midnight}
+def train(b, f):
+    view(b, 'train', (300, 330, 1330))
+    r = ramp('#160a0a', '#34171a', '#542722', '#7c4130', '#b87850'); wood_frame(f, r, [], None, 6, 4); g = ramp('#3a2408', '#7a5216', '#b8842c', '#ecbc54', '#fff0a8')
+    f.box(0, 14, W, 2, g[2]); f.box(0, 14, W, 1, g[4]); desk(f, 66, r)
+    # оксамитові завіси, зібрані в пасок
+    c = ramp('#08211f', '#10362f', '#1c5548', '#2f7a64', '#58a488')
+    for s in (0, 1):
+        m = mask(lambda p: p.poly(*[(x if not s else W-x, y) for x, y in ((0, 3), (17, 3), (15, 20), (8, 36), (11, 46), (15, 66), (0, 66))])); f.vol(m, c, .4 if s else -.4, -.5, 7, rim=c[4]); f.flat(m & (((XX if not s else W-1-XX)*2+YY//5) % 9 < 2), c[1])
+        t = m & (YY > 34) & (YY < 38); f.flat(t, g[3]); f.flat(t & (XX % 3 == 0), g[1])
+    # лампа з плісированим абажуром
+    f.vol(mask(lambda p: (p.ell(32, 65, 11, 3), p.box(30.5, 44, 3, 21), p.ell(32, 55, 3.4, 3.4))), g, depth=3, rim=g[4])
+    s = mask(lambda p: p.poly((23, 25), (41, 25), (50, 45), (14, 45))); f.vol(s, ramp('#a8501c', '#dc862e', '#ffb450', '#ffd684', '#fff2c4'), 0, .1, 9)
+    for k in range(-4, 5): f.flat(s & mask(lambda p: p.line([(32+k*2, 25), (32+k*4, 45)], .9)), '#d88434')
+    f.flat(s & (YY > 43), '#ffe9a8'); f.flat(s & (YY < 27), g[3]); f.box(31, 22, 2, 3, g[4])
+    # чай у підсклянику
+    m = ramp('#262a3a', '#4c546c', '#8490ac', '#bcc8dc', '#f4f8ff')
+    f.vol(mask(lambda p: p.ell(75, 57, 5, 5.5)) & ~mask(lambda p: p.ell(75, 57, 2.8, 3.4)), m, depth=2); f.flat(mask(lambda p: p.box(58, 41, 15, 12, 1)), '#d8e4f0'); f.vol(mask(lambda p: p.box(59, 44, 13, 10)), ramp('#7a2c10', '#b8501c', '#e88830', '#ffbc58', '#ffe0a0'), depth=6, edge=False)
+    f.vol(mask(lambda p: p.box(57, 51, 17, 15, 2)), m, depth=6, rim=m[4]); f.px([(x, y) for y in range(54, 63) for x in range(60, 72) if (x+y) % 4 == 0 and (x-y) % 4 == 0], '#c8702c'); f.flat(mask(lambda p: p.line([(63, 46), (59, 35)], 1.1)), '#f4f8ff'); f.flat(mask(lambda p: p.ell(68, 45, 3, 2)), '#ffe878')
+    # валіза, а на ній кіт
+    q = ramp('#2c140e', '#54281a', '#844628', '#b06a3c', '#dca068')
+    f.vol(mask(lambda p: p.box(152, 48, 56, 19, 3)), q, depth=6, rim=q[4]); f.box(152, 56, 56, 1, q[0])
+    for x in (163, 193): f.box(x, 48, 4, 19, q[1]); f.box(x, 55, 4, 3, g[4])
+    for x, y in ((152, 48), (203, 48), (152, 62), (203, 62)): f.box(x, y, 5, 5, g[2]); f.box(x, y, 5, 1, g[4])
+    f.flat(mask(lambda p: p.ell(180, 60, 4.6, 4.6)), '#f0e4c8'); f.flat(mask(lambda p: p.ell(180, 60, 3.4, 3.4)), '#3a78a8'); f.px([(178, 59), (179, 59), (179, 60), (181, 61), (182, 61), (181, 58)], '#7cc48c'); f.box(170, 50, 8, 4, '#e8c050'); f.box(170, 50, 8, 1, '#fff0c0'); f.box(198, 58, 4, 5, '#c8484c')
+    cat(f, 152, 28, ramp('#23242e', '#3e404e', '#686c7c', '#9a9eac', '#e0e2ea'), '#14141c', '#f6f0ea', '#e89aa0')
+    clock(f, ramp('#241006', '#5a2c12', '#8c5222', '#c48a3a', '#ffdc8c'), '#120804'); f.glow(32, 42, 66, 42, '#ffb050', .5)
+def deep(b, f):
+    view(b, 'deep', (150, 290, 1620))
+    r = ramp('#08121a', '#142632', '#24404e', '#3e6474', '#86b4c0')
+    # два заокруглені вікна з болтами
+    wall = ~mask(lambda p: (p.box(7, 6, 101, 55, 14), p.box(116, 6, 101, 55, 14))); wall[66:] = False
+    f.flat(wall, r[2]); f.flat(wall & (YY < 2), r[1]); ring = wall & mask(lambda p: (p.box(4, 3, 107, 61, 16), p.box(113, 3, 107, 61, 16))); f.vol(ring, r, depth=3, rim=r[4])
+    f.px([(x, y) for x in (5, 109, 114, 218) for y in (20, 33, 46)]+[(x, y) for x in (30, 57, 84, 140, 166, 192) for y in (4, 62)], '#c8ecf0'); desk(f, 66, r, False)
+    for x in range(5, W, 10): f.box(x, 71, 6, 2, ['#ff9cac', r[3], '#6fe8e0', r[3], '#ffc060', r[3]][x//10 % 6])
+    # мідний шолом
+    h = ramp('#3e220e', '#74461c', '#b4742c', '#e4ac50', '#ffe29a')
+    f.vol(mask(lambda p: p.ell(28, 63, 21, 5)), h, depth=4, rim=h[4]); f.vol(mask(lambda p: p.ell(28, 45, 18, 18)), h, depth=12, rim=h[4]); f.vol(mask(lambda p: p.box(24, 23, 8, 6, 2)), h, depth=3, rim=h[4])
+    f.vol(mask(lambda p: p.ell(26, 46, 11.5, 11.5)), h, depth=3, rim=h[4]); f.vol(mask(lambda p: p.ell(26, 46, 8.8, 8.8)), ramp('#04141e', '#08283a', '#104a62', '#2a8098', '#9cecf0'), .5, .6, 7)
+    for x in (22, 26, 30): f.flat(mask(lambda p: p.ell(26, 46, 8.8, 8.8)) & (XX == x), h[3])
+    f.px([(20, 42), (20, 43), (21, 41), (21, 42)], '#e8ffff'); f.vol(mask(lambda p: p.ell(43, 45, 4, 5)), h, depth=3, rim=h[4]); f.px([(x, 63) for x in range(12, 46, 5)], '#fff0b8')
+    # банка з медузою
+    j = mask(lambda p: p.box(56, 35, 24, 32, 5)); f.flat(j, '#0f3c54'); f.flat(j & (YY > 60), '#1c6078'); e = j & ~mask(lambda p: p.box(57, 36, 22, 30, 4)); f.flat(e, '#8adce8'); f.box(59, 40, 1, 18, '#d8fbff')
+    f.vol(mask(lambda p: p.box(59, 31, 18, 5, 1)), h, depth=3, rim=h[4]); f.vol(mask(lambda p: p.ell(68, 47, 6.4, 5.6)) & (YY < 49), ramp('#a03a78', '#d8589a', '#ff8cbc', '#ffb8d4', '#fff0f6'), depth=5, rim='#ffe4f0')
+    f.px([(x+round(math.sin(y*.9+x)*.8), y) for x in (64, 67, 70, 73) for y in range(49, 59)], '#ff9cc4')
+    # восьминіг дрімає
+    o = ramp('#5a1c50', '#94306c', '#d85a88', '#ff92a4', '#ffd0c8')
+    for x0, x1, x2, y2 in ((178, 160, 152, 62), (182, 168, 166, 66), (188, 184, 180, 66), (194, 198, 196, 66), (200, 212, 208, 66), (202, 218, 214, 58)): f.vol(mask(lambda p: p.line(curve((x0, 54), (x1, 70), (x2, y2)), 5)), o, depth=3, rim=o[3])
+    f.vol(mask(lambda p: (p.ell(190, 40, 16, 15), p.ell(190, 52, 13, 9))), o, depth=11, rim=o[4])
+    f.px([(x, y) for x0 in (180, 194) for x, y in ((x0, 45), (x0+1, 46), (x0+2, 47), (x0+3, 47), (x0+4, 46), (x0+5, 45), (x0, 46), (x0+1, 47), (x0+4, 47), (x0+5, 46))], '#3a0e38'); f.px([(188, 51), (189, 52), (190, 52), (191, 51)], '#3a0e38')
+    for x in (179, 199): f.box(x, 50, 4, 2, '#ffc8cc')
+    for x, y, q in ((183, 32, 2), (189, 29, 1.4), (198, 35, 1.8), (179, 39, 1.2)): f.flat(mask(lambda p: p.ell(x, y, q, q)), o[3])
+    clock(f, ramp('#0a1a24', '#1c3e4c', '#34687a', '#5a9cac', '#b8ecf0'), '#02101a'); f.glow(68, 48, 40, 30, '#ff9cd0', .4); f.glow(26, 34, 44, 32, '#ffc878', .22)
+def cruiser(b, f):
+    # краєвид: руда пустеля чужої планети, велике бліде сонце й два високі шпилі
+    sky = ramp('#7a2c14', '#a8441c', '#cc6a2c', '#e8954a', '#f6c07a', '#fbe0a8'); Y, X = np.mgrid[0:62, 0:W].astype(float); rs = np.random.RandomState(5)
+    for y in range(62):
+        for x in range(W):
+            t = y/44*4.6 + (((x % 2)*2 + (y % 2)*3 - 2) * .09); b.c[y, x] = hx(sky[int(min(5, max(0, t)))])
+    b.a[:62] = True
+    b.flat(mask(lambda p: p.ell(166, 27, 13, 13)), '#fff2cc'); b.flat(mask(lambda p: p.ell(163, 29, 9, 9)), '#fffbe8'); b.flat(mask(lambda p: p.ell(92, 14, 4, 4)), '#f0b070'); b.flat(mask(lambda p: p.ell(93.5, 13, 3.4, 3.4)), '#c8662c')
+    def hills(base, amp, wave, c, lit, seed):
+        h = [base + amp*math.sin(x/wave+seed) + amp*.5*math.sin(x/wave*2.3+seed*2) for x in range(W)]
+        for x in range(W):
+            for y in range(int(h[x]), 62): b.c[y, x] = hx(lit if y-int(h[x]) < 2 and (x+y) % 3 else c)
+    hills(40, 3, 21, '#b0582c', '#d88a4c', 1.2)
+    for x0, w0, top in ((128, 10, 12), (143, 7, 22), (198, 12, 17), (72, 6, 26)):
+        m = mask(lambda p: p.poly((x0-w0*.3, top), (x0+w0*.35, top+2), (x0+w0, 56), (x0-w0, 56))); b.flat(m, '#7c3418'); b.flat(m & (XX > x0+w0*.1), '#a04c22'); b.flat(m & (YY < top+2), '#d88a4c')
+    hills(47, 3.4, 30, '#8c3e1c', '#c8703a', 3.1); hills(54, 2.6, 17, '#5e2410', '#94421e', 5.4)
+    # кремова стіна з одним довгим вікном у хромі
+    r = ramp('#6e6248', '#a89a74', '#cdc09a', '#e0d6b4', '#f6efd8'); ch = ramp('#2c3034', '#565e64', '#8a949a', '#c0c8ca', '#f6faf8')
+    wall = ~mask(lambda p: p.box(9, 7, 206, 52, 17)); wall[66:] = False
+    f.flat(wall, r[2]); f.flat(wall & (YY < 3), r[3]); ring = wall & mask(lambda p: p.box(6, 4, 212, 58, 20)); f.vol(ring, ch, depth=3, rim=ch[4]); desk(f, 66, ramp('#4a1808', '#84300f', '#b04a1a', '#c85c22', '#f0a060'), False)
+    for x in range(6, W, 11): f.box(x, 71, 7, 2, ['#f6efd8', '#c43022', '#f6efd8', '#84300f', '#ffb84a', '#84300f'][x//11 % 6])
+    # магнітофон із двома котушками
+    f.vol(mask(lambda p: p.box(5, 24, 50, 42, 5)), r, depth=4, rim=r[4]); f.vol(mask(lambda p: p.box(8, 27, 44, 26, 4)), ramp('#54190a', '#84300f', '#ac4616', '#c85c22', '#e88844'), depth=2)
+    for x in (19, 41):
+        f.vol(mask(lambda p: p.ell(x, 39, 9.4, 9.4)), ch, depth=2, rim=ch[4]); f.flat(mask(lambda p: p.ell(x, 39, 2.4, 2.4)), '#15110d')
+        for a in (0.3, 2.4, 4.5): f.flat(mask(lambda p: p.line([(x+3.6*math.cos(a), 39+3.6*math.sin(a)), (x+7*math.cos(a), 39+7*math.sin(a))], 2.4)), '#3a2618')
+    for i, q in enumerate(('#ff6a50', '#84180f', '#ff6a50')): f.vol(mask(lambda p: p.ell(13+i*8, 59, 2.6, 2.6)), ramp('#3a0a0a', '#741612', '#a8241a', q, '#ffc0a8'), depth=2)
+    f.box(35, 57, 16, 4, '#565e64'); f.box(35, 57, 16, 1, '#f6faf8'); f.box(36, 59, 14, 1, '#15110d')
+    # принтер, з якого виповзає журнал
+    f.vol(mask(lambda p: p.box(60, 50, 28, 16, 4)), r, depth=4, rim=r[4]); f.box(64, 53, 20, 2, '#15110d'); f.box(63, 52, 22, 1, '#f6faf8')
+    f.box(66, 32, 16, 22, '#d2caaf'); f.box(66, 32, 2, 22, '#2e4a38'); f.box(80, 32, 2, 22, '#2e4a38')
+    for y, w1, w2 in ((35, 8, 0), (38, 4, 4), (41, 9, 0), (44, 3, 5), (47, 6, 2), (50, 5, 3)): f.box(70, y, w1, 1, '#4a3420'); f.box(70+w1+1, y, w2, 1, '#8a4420')
+    f.px([(84, 62), (81, 62)], '#74e8a0')
+    # шолом скафандра з бурштиновим склом
+    w = ramp('#7a6a50', '#b0a27c', '#d8cca8', '#efe6cc', '#ffffff'); o = ramp('#54190a', '#8c3210', '#b84c18', '#dc7030', '#f8a868')
+    f.vol(mask(lambda p: p.ell(186, 62, 24, 6)), o, depth=4, rim=o[4]); f.vol(mask(lambda p: p.ell(186, 43, 21, 20)), w, depth=13, rim='#ffffff')
+    f.vol(mask(lambda p: p.box(168, 31, 30, 25, 11)), ch, depth=3); f.vol(mask(lambda p: p.box(170, 33, 26, 21, 9)), ramp('#1c0c06', '#40180a', '#7c3a12', '#d08030', '#ffd890'), .6, .7, 9)
+    f.px([(175+i, 37-i//4) for i in range(10)]+[(173, 40), (173, 41), (173, 42)], '#fff4d0'); f.box(186, 22, 4, 9, '#b84c18'); f.box(186, 22, 4, 1, '#f8a868'); f.box(204, 38, 4, 13, '#b84c18'); f.box(204, 38, 4, 1, '#f8a868')
+    f.px([(x, 63) for x in range(168, 206, 6)], '#ffe8c0')
+    mug(f, 144, ramp('#54190a', '#8c3210', '#b84c18', '#dc7030', '#f8a868')); clock(f, r, '#10231c'); f.glow(166, 28, 60, 40, '#ffd89a', .28)
+MAKE = {'waterfall': waterfall, 'castle': castle, 'signal': signal, 'noir': noir, 'eternal': eternal, 'pixel-night': pixel, 'midnight': midnight, 'train': train, 'deep': deep, 'cruiser': cruiser}
 def pack(a, n, skip=None):
     use = a.a if skip is None else a.a & ~skip
     # Рідкісні яскраві кольори важать майже як часті, тож неон і дрібниці не вицвітають.

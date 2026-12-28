@@ -2,11 +2,11 @@
 import sys, json
 from PIL import Image
 W, H = 128, 36
-names = ['waterfall', 'castle', 'signal', 'noir', 'eternal', 'pixel-night', 'midnight']
+names = ['waterfall', 'castle', 'signal', 'noir', 'eternal', 'pixel-night', 'midnight', 'train', 'deep', 'cruiser']
 src = {'waterfall': 'wf.png', 'castle': 'cs.png'}
-CROP = {'waterfall': (420, 0, 1920, 1056), 'castle': (0, 0, 1500, 1056), 'signal': (560, 0, 1920, 1056), 'noir': (560, 0, 1920, 1056),
-        'eternal': (300, 0, 1500, 1056), 'pixel-night': (200, 0, 1400, 1056), 'midnight': (300, 0, 1500, 1056)}
-TOP = {'waterfall': .12, 'castle': .13, 'signal': .2, 'noir': .24, 'eternal': .3, 'pixel-night': .36, 'midnight': .2}
+CROP = {'waterfall': (420, 0, 1920, 1056), 'castle': (0, 0, 1500, 1056), 'signal': (30, 0, 1330, 1034), 'noir': (560, 0, 1920, 1056),
+        'eternal': (300, 0, 1500, 1056), 'pixel-night': (200, 0, 1400, 1056), 'midnight': (300, 0, 1500, 1056), 'train': (420, 0, 1720, 1056), 'deep': (150, 0, 1350, 1056), 'cruiser': (150, 0, 1770, 1056)}
+TOP = {'waterfall': .12, 'castle': .13, 'signal': .02, 'noir': .24, 'eternal': .3, 'pixel-night': .36, 'midnight': .2, 'train': .32, 'deep': .5, 'cruiser': .045}
 stills = {}
 out = {}
 for n in names:

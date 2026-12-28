@@ -4,7 +4,7 @@ import type { LookName } from '../types'
 export type Skin = {
   bg: string; card: string; strip: string; line: string; hot: string; onHot: string; second: string
   text: string; dim: string; heat: [string, string, string, string, string]
-  shape: 'round' | 'pixel' | 'tech' | 'deco' | 'stone' | 'neon' | 'brass'
+  shape: 'round' | 'pixel' | 'tech' | 'deco' | 'stone' | 'neon' | 'brass' | 'ticket' | 'bubble' | 'console'
   letters: 'pixel' | 'sans' | 'serif'
   bar: 'blocks' | 'smooth'
   board: { back: string; grain: [string, string]; edge: string; papers: [string, string, string, string]; ink: string; pattern: 'cork' | 'wood' | 'grid' | 'stone' | 'plain' }
@@ -24,10 +24,10 @@ export const SKINS: Record<LookName, Skin> = {
     board: { back: '#26355e', grain: ['#304272', '#1c294c'], edge: '#6d8cc0', papers: ['#f5edd8', '#dbe9fa', '#f3dccf', '#e3e0f6'], ink: '#1b2444', pattern: 'stone' },
   },
   signal: {
-    bg: '#0d080b', card: '#150d12', strip: '#22131a', line: '#6e2730', hot: '#ff4a42', onHot: '#1c0204', second: '#ffb44a',
-    text: '#fbe9e4', dim: '#c0a0a0', heat: ['#2a1218', '#571a22', '#8f242c', '#cc3236', '#ff6a55'],
+    bg: '#0b0e11', card: '#12171b', strip: '#1a2126', line: '#52626b', hot: '#ff4a3e', onHot: '#1c0402', second: '#e0b04a',
+    text: '#eef2f3', dim: '#aab7bd', heat: ['#1d2429', '#4c1c1e', '#852426', '#c2332e', '#ff6a55'],
     shape: 'tech', letters: 'pixel', bar: 'blocks',
-    board: { back: '#1a1a20', grain: ['#26262e', '#141419'], edge: '#6e2730', papers: ['#e8dccb', '#cfd8d6', '#e6c9b8', '#d8d2dc'], ink: '#1c1216', pattern: 'grid' },
+    board: { back: '#20272c', grain: ['#2a3339', '#181e22'], edge: '#52626b', papers: ['#dfe4e2', '#c9d3d7', '#e3cdbd', '#d9d6c4'], ink: '#14181b', pattern: 'grid' },
   },
   noir: {
     bg: '#080d20', card: '#0d142e', strip: '#141d42', line: '#37539c', hot: '#4ff0ff', onHot: '#032028', second: '#ff7ac8',
@@ -52,5 +52,23 @@ export const SKINS: Record<LookName, Skin> = {
     text: '#ecf6fb', dim: '#a4bccd', heat: ['#18304a', '#1f5266', '#2c8488', '#48bfa6', '#8cf6d6'],
     shape: 'brass', letters: 'sans', bar: 'smooth',
     board: { back: '#4a3220', grain: ['#5a3e29', '#3a2617'], edge: '#b98d45', papers: ['#f4e6c4', '#dbe8ec', '#e9d8b0', '#d5e6d8'], ink: '#22231f', pattern: 'wood' },
+  },
+  train: {
+    bg: '#150d18', card: '#1f1422', strip: '#2f1c26', line: '#80503c', hot: '#ffb066', onHot: '#2a1204', second: '#8fc4ff',
+    text: '#fdf0e4', dim: '#cfb3a8', heat: ['#33202a', '#5f3630', '#925234', '#cc7d40', '#ffbe78'],
+    shape: 'ticket', letters: 'serif', bar: 'blocks',
+    board: { back: '#4a2a20', grain: ['#5a352a', '#381e17'], edge: '#b07a4a', papers: ['#f8ecd0', '#f2d6b8', '#d8e4ee', '#dfe8d2'], ink: '#2a1712', pattern: 'cork' },
+  },
+  deep: {
+    bg: '#061a26', card: '#0a2433', strip: '#103345', line: '#2f7590', hot: '#ff9db0', onHot: '#360a1c', second: '#6fe8e0',
+    text: '#ecfafd', dim: '#a0c6d4', heat: ['#123a4c', '#1c5f74', '#2c8f9c', '#58c8c4', '#a6f6ea'],
+    shape: 'bubble', letters: 'sans', bar: 'smooth',
+    board: { back: '#0f3546', grain: ['#174557', '#0a2836'], edge: '#5aa6b8', papers: ['#f2f0dc', '#ffd9dc', '#cdeeea', '#d9dcf6'], ink: '#0c2632', pattern: 'grid' },
+  },
+  cruiser: {
+    bg: '#cfc4a2', card: '#e2d9bd', strip: '#d2c5a0', line: '#83734f', hot: '#a8431a', onHot: '#fff3dc', second: '#2c6646',
+    text: '#2a1a0e', dim: '#5c482e', heat: ['#c2b58f', '#cf9a66', '#c06a30', '#a4411a', '#6e210a'],
+    shape: 'console', letters: 'pixel', bar: 'blocks',
+    board: { back: '#a8481f', grain: ['#b25428', '#973d17'], edge: '#d9dcd6', papers: ['#d9d1b6', '#e9e0c4', '#c9d2bf', '#ecd2ac'], ink: '#33200f', pattern: 'plain' },
   },
 }

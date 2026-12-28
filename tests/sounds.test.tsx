@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-for (const look of ['waterfall', 'castle', 'signal', 'noir', 'eternal', 'pixel-night', 'midnight']) {
+for (const look of ['waterfall', 'castle', 'signal', 'noir', 'eternal', 'pixel-night', 'midnight', 'train', 'deep', 'cruiser']) {
   for (const sound of ['nature', 'music']) {
     test(`${look} ${sound}`, async ($, on) => {
       mock.clock(on)

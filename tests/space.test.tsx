@@ -5,6 +5,8 @@ import { isOurs, LOOKS, problems, SCENE } from '../hooks/looks'
 import { bigTime } from '../hooks/clock'
 import { heatOf, plural, spanText, streakOf, workedSince } from '../hooks/journal'
 import { gather, groupOf, placed, toggled } from '../hooks/notes'
+import { gauges, placeOf, slipRows, TALL, tokenCode, tookText } from '../hooks/readings'
+import type { Known } from '../hooks/readings'
 import { SKINS } from '../hooks/skins'
 import { STILLS } from '../hooks/stills'
 import { lightAt } from '../hooks/sun'
@@ -30,7 +32,7 @@ const BESIDE = {
 } as const
 
 // Те, що в справжній сесії відповідає сам застосунок.
-const engine = (on: On, held: Record<string, unknown> = {}, isPlaced = true) => {
+const engine = (on: On, held: Record<string, unknown> = {}, isPlaced = true, hasLimits = true, heard: string[] = []) => {
   const calls: string[] = []
   const layers: (number | undefined)[] = []
   on('store.get', (_, e) => ({ value: held[e.key] }))
@@ -44,7 +46,7 @@ const engine = (on: On, held: Record<string, unknown> = {}, isPlaced = true) => 
     value: {
       startedAt: 0,
       context: { window: 200000, percent: 82 },
-      rateLimits: [{ kind: 'five_hour', percentUsed: 41.5, resetsAt: '1970-01-01T02:10:00.000Z' }],
+      rateLimits: hasLimits ? [{ kind: 'five_hour', percentUsed: 41.5, resetsAt: '1970-01-01T02:10:00.000Z' }] : [],
     },
   }) as never)
   on('ui.open', () => {
@@ -55,6 +57,7 @@ const engine = (on: On, held: Record<string, unknown> = {}, isPlaced = true) => 
   on('theme.set', (_, e) => {
     calls.push('theme')
     layers.push(e.sound?.ambience?.layers.length)
+    heard.push(JSON.stringify(e.sound ?? ''))
 
     return { value: { isDrawn: true, requestId: 'x' } }
   })
@@ -163,7 +166,7 @@ test('start restores choices; limits show; the timer ends with a notice', async 
   await ui.unmount()
 })
 
-test('seven themes, and an unknown or removed one gives way to the first', async ($, on) => {
+test('ten themes, and an unknown or removed one gives way to the first', async ($, on) => {
   mock.clock(on)
   const held: Record<string, unknown> = { look: 'app' }
   engine(on, held)
@@ -171,7 +174,7 @@ test('seven themes, and an unknown or removed one gives way to the first', async
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'tab-look' })
   const drawn = JSON.stringify(await ui.drawn())
-  expect(LOOKS.map(one => one.label.uk)).toEqual(['Водоспад', 'Зимовий замок', 'Сигнал', 'Дощовий нуар', 'Безсмертне місто', 'Піксельна ніч', 'Опівніч'])
+  expect(LOOKS.map(one => one.label.uk)).toEqual(['Водоспад', 'Зимовий замок', 'Сигнал', 'Дощовий нуар', 'Безсмертне місто', 'Піксельна ніч', 'Опівніч', 'Нічний потяг', 'Підводна станція', 'Зоряний крейсер'])
   expect(drawn.includes('Водоспад, увімкнено')).toBe(true)
   expect(/без теми/i.test(drawn)).toBe(false)
   await ui.unmount()
@@ -243,6 +246,131 @@ test('the scene learns where the messages stand; sounds follow the choice', asyn
   await ui.unmount()
   await scene.unmount()
   await beside.unmount()
+})
+
+test('the cruiser scene gets the readings, and a slip with the log is printed beside the chat', async ($, on) => {
+  const clock = mock.clock(on)
+  await clock.advance(40 * 86_400_000 + 9 * 3_600_000)
+  const held: Record<string, unknown> = { look: 'cruiser', tasks: [{ id: 'a', text: 'Полагодити звук', doneDay: '' }] }
+  engine(on, held)
+  await $.session.start(START)
+  const beside = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, isWorking: true } })
+  await clock.advance(100)
+  const drawn = JSON.stringify(await beside.drawn())
+  expect(drawn.includes('[ ] ПОЛАГОДИТИ ЗВУК')).toBe(true)
+  expect(drawn.includes('ПИШЕ ВІДПОВІДЬ')).toBe(true)
+  expect(drawn.includes('backgroundColor')).toBe(false)
+  const scene = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 'c', props: { scene: `${SCENE}cruiser`, plugin: 'lofi-space', glass: false } } as never)
+  const values = JSON.parse(JSON.stringify(await scene.drawn()).match(/"values":(\{[^}]*\})/)![1]!) as Record<string, number>
+  expect(Object.keys(values).join('')).toBe('abcdefgh')
+  expect([Math.floor(values.a! / 120) % 2, Math.floor(values.b! / 24), Math.floor(values.e! / 2) % 51]).toEqual([1, 1, 41])
+  await scene.unmount()
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-look' })
+  await ui.press({ key: 'look-noir' })
+  expect(JSON.stringify(await beside.drawn()).includes('ПОЛАГОДИТИ')).toBe(false)
+  await ui.unmount()
+  await beside.unmount()
+  const narrow = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, maxColumns: 20 } })
+  expect(JSON.stringify(await narrow.drawn()).includes('ПОЛАГОДИТИ')).toBe(false)
+  await narrow.unmount()
+})
+
+test('the signal scene gets the same readings, prints no slip, and the radio answers while Claude writes', async ($, on) => {
+  const clock = mock.clock(on)
+  await clock.advance(40 * 86_400_000 + 9 * 3_600_000)
+  const heard: string[] = []
+  engine(on, { look: 'signal', sound: 'nature', tasks: [{ id: 'a', text: 'Полагодити звук', doneDay: '' }] }, true, true, heard)
+  await $.session.start(START)
+  const beside = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, isWorking: true } })
+  await clock.advance(900)
+  expect(JSON.stringify(await beside.drawn()).includes('ПОЛАГОДИТИ')).toBe(false)
+  expect(heard[heard.length - 1]!.includes('1900')).toBe(true)
+  const scene = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 's', props: { scene: `${SCENE}signal`, plugin: 'lofi-space', glass: false } } as never)
+  const values = JSON.parse(JSON.stringify(await scene.drawn()).match(/"values":(\{[^}]*\})/)![1]!) as Record<string, number>
+  expect([Math.floor(values.a! / 120) % 2, Math.floor(values.b! / 24), Math.floor(values.e! / 2) % 51]).toEqual([1, 1, 41])
+  await scene.unmount()
+  await beside.unmount()
+})
+
+const NOON = new Date(2026, 11, 28, 17, 48).getTime()
+const KNOWN: Known = {
+  now: NOON, place: 77, language: 'en', today: { active: 167 * 60_000, focus: 0, prompts: 27, tokens: 2_460_000 },
+  timer: { phase: 'break', endsAt: NOON + 150_000, minutes: 5, left: 3 },
+  usage: { context: 85, limits: [{ kind: 'five_hour', percent: 62, resets: '', at: NOON + 3.9 * 3_600_000 }, { kind: 'seven_day', percent: 100, resets: '', at: NOON + 40 * 3_600_000 }] },
+  work: { isOn: false, at: 0 }, turns: [{ at: NOON - 60_000, took: 72_000, isStopped: false }, { at: NOON - 600_000, took: 9000, isStopped: true }],
+  tasks: Array.from({ length: 5 }, (_, i) => ({ id: String(i), text: `Справа ${i}`, doneDay: i < 2 ? '2026-12-28' : '' })), events: [{ at: NOON - 900_000, icon: 'pin', text: 'Нова нотатка', tag: '' }],
+}
+
+test('eight numbers carry every reading and never leave their range', () => {
+  const { a, b, c, d, e, f, g, h } = gauges(KNOWN)
+  expect([Math.floor(a / 2) % 60, Math.floor(a / 120)]).toEqual([48, 6])
+  expect([b % 24, Math.floor(b / 24)]).toEqual([17, 17])
+  expect([c % 101, Math.floor(c / 101), d % 101, Math.floor(d / 101)]).toEqual([62, 4, 100, 2])
+  expect([Math.floor(e / 2) % 51 * 2, Math.floor(e / 102), Math.floor(f / 5) * 5, Math.floor(g / 2), Math.floor(h / 2)]).toEqual([84, 5, 165, 27, 224])
+  expect(a % 2 + 2 * (e % 2) + 4 * (h % 2) + 8 * (g % 2) + 16 * (f % 5)).toBe(77)
+  expect([0, 999, 1000, 99_999, 240_000, 2_460_000, 24_000_000, 5e9].map(tokenCode)).toEqual([0, 0, 1, 99, 124, 224, 324, 499])
+  const most = gauges({
+    ...KNOWN, place: 79, now: new Date(2026, 11, 28, 23, 59).getTime(), today: { active: 9e9, focus: 0, prompts: 9e9, tokens: 9e15 }, work: { isOn: true, at: 0 },
+    timer: { phase: 'break', endsAt: 9e15, minutes: 5, left: 9 }, usage: { context: 900, limits: ['five_hour', 'seven_day'].map(kind => ({ kind, percent: 900, resets: '', at: 9e15 })) },
+    tasks: Array.from({ length: 40 }, (_, i) => ({ id: String(i), text: '', doneDay: 'x' })),
+  })
+  expect(Object.values(most).every(one => Number.isInteger(one) && one >= 0 && one <= 1023)).toBe(true)
+  const none = gauges({ ...KNOWN, place: 0, usage: { context: 0, limits: [] }, tasks: [], timer: { phase: 'idle', endsAt: 0, minutes: 25, left: 0 }, today: { active: 0, focus: 0, prompts: 0, tokens: 0 } })
+  expect([none.c, none.d, none.e, none.f, none.g, none.h]).toEqual([1010, 1010, 0, 0, 0, 0])
+})
+
+test('the scene finds the middle of the chat whatever stands beside it', () => {
+  // Та сама формула, що в cruiser.ts: вікно, панель чату й поле збоку в точках екрана.
+  const shift = (width: number, pane: number, gutter: number, side = 0) => {
+    const free = (((width / 2 - placeOf(pane, gutter, side) * 8 + 300) % 632) + 632) % 632 - 300
+
+    return Math.abs(free) < 10 ? 0 : free < 170 ? free : -free
+  }
+  const near = (value: number, wanted: number) => Math.abs(value - wanted) <= 6
+  expect(near(shift(1600, 1600, 480), 0)).toBe(true)
+  expect(near(shift(1600, 1360, 360), 120)).toBe(true)
+  expect(near(shift(1111, 871, 115), 120)).toBe(true)
+  expect(near(shift(1600, 1000, 180), -300)).toBe(true)
+  expect(near(shift(1000, 520, 20), -240)).toBe(true)
+  // Наша панель праворуч: сама і разом із боковим меню.
+  expect(near(shift(1600, 1180, 270, 420), -210)).toBe(true)
+  expect(near(shift(1600, 940, 150, 420), -90)).toBe(true)
+  expect(placeOf(0, 0)).toBe(79)
+})
+
+test('while Claude writes the console prints aloud, then falls quiet; the limits are remembered', async ($, on) => {
+  const clock = mock.clock(on)
+  const at = new Date(NOON + 2 * 3_600_000).getTime()
+  await clock.advance(NOON)
+  const held: Record<string, unknown> = { look: 'cruiser', sound: 'nature', limits: [{ kind: 'five_hour', percent: 37, resets: '', at }] }
+  const heard: string[] = []
+  engine(on, held, true, false, heard)
+  await $.session.start(START)
+  const scene = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 'c', props: { scene: `${SCENE}cruiser`, plugin: 'lofi-space', glass: false } } as never)
+  const values = JSON.parse(JSON.stringify(await scene.drawn()).match(/"values":(\{[^}]*\})/)![1]!) as Record<string, number>
+  expect([values.c! % 101, Math.floor(values.c! / 101), values.d]).toEqual([37, 2, 1010])
+  const beside = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, isWorking: true } })
+  await clock.advance(900)
+  expect(heard[heard.length - 1]!.includes('E6')).toBe(true)
+  const many = heard.length
+  await beside.unmount()
+  const calm = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, isWorking: false } })
+  await clock.advance(900)
+  expect(heard.length).toBe(many + 1)
+  expect(heard[many]!.includes('E6')).toBe(false)
+  await calm.unmount()
+  await scene.unmount()
+})
+
+test('the slip: the answer first, two nearest tasks, then the log', () => {
+  const rows = slipRows(KNOWN, WORDS.uk)
+  expect(rows.length).toBe(TALL)
+  expect(rows.map(row => row.left)).toEqual(['///ВІДПОВІВ', '[ ] СПРАВА 2', '[ ] СПРАВА 3', '17:47 /ВІДПОВІДЬ'])
+  expect(rows[3]?.right).toBe('1 ХВ')
+  expect(slipRows({ ...KNOWN, tasks: [] }, WORDS.uk).map(row => row.left)).toEqual(['///ВІДПОВІВ', '17:47 /ВІДПОВІДЬ', '17:38 /ЗУПИНЕНО', '17:33 /НОВА НОТАТКА'])
+  expect(slipRows({ ...KNOWN, tasks: [], turns: [], events: [] }, WORDS.en).map(row => row.left)).toEqual(['///READY TO WORK'])
+  expect(tookText(3_900_000, WORDS.uk.screen)).toBe('1 ГОД 05 ХВ')
 })
 
 test('the board: drag moves, a string joins and unties, the group goes to Claude', async ($, on) => {
@@ -428,23 +556,26 @@ test('scrolling the pane is passed on and draws the same pictures again', async 
   await ui.unmount()
 })
 
-test('a jerk of the pane is counted and written down, a plain scroll is not', async ($, on) => {
-  const clock = mock.clock(on)
-  const held: Record<string, unknown> = {}
-  engine(on, held)
+test('every picture of the pane stands on a blank one that no theme or language changes', async ($, on) => {
+  mock.clock(on)
+  engine(on)
   await $.session.start(START)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const pass = async (offsets: number[]) => {
-    for (const offset of offsets) {
-      await clock.advance(20)
-      await ui.redraw({ ...PANE.props, scroll: { offset, bodyRows: 30 } })
-    }
-    await clock.advance(6000)
+  const pictures = (tree: unknown): string[] => [...JSON.stringify(tree).matchAll(/"source":"(<svg [^>]*>(?:<\/svg>)?)/g)].map(one => one[1]!)
+  const blanks = async () => pictures(await ui.drawn()).filter(one => one.endsWith('</svg>'))
 
-    return (held['background-log'] as string[]).at(-1)
+  for (const name of ['work', 'notes', 'look', 'settings']) {
+    await ui.press({ key: `tab-${name}` })
+    const all = pictures(await ui.drawn())
+    const held = await blanks()
+    expect(held.length).toBe(all.length / 2)
+    expect(all.filter(one => !one.endsWith('</svg>')).map(one => `${one}</svg>`)).toEqual(held)
   }
-  expect(await pass([2, 4, 6, 8, 10, 12])).toBe('scroll: 6 moves, 0 jerks')
-  expect(await pass([14, 16, 13, 18, 20])).toBe('scroll: 5 moves, 1 jerks')
+  await ui.press({ key: 'tab-look' })
+  await ui.press({ key: 'look-signal' })
+  const before = await blanks()
+  await ui.press({ key: 'look-cruiser' })
+  expect(await blanks()).toEqual(before)
   await ui.unmount()
 })
 

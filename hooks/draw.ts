@@ -5,6 +5,7 @@ import type { Skin } from './skins'
 
 // Цеглинки панелі. Повна ширина малюнка — 480 точок, далі він сам тягнеться під вікно.
 export const WIDE = 480
+export const STRIP = 42
 
 const FAMILY = {
   sans: "'Segoe UI',system-ui,sans-serif", serif: "Cambria,'Times New Roman',serif",
@@ -64,6 +65,20 @@ export const outline = (skin: Skin, x: number, y: number, w: number, h: number, 
     case 'round': return round(x, y, w, h, 13 * c)
     case 'neon': return round(x, y, w, h, 7 * c)
     case 'brass': return round(x, y, w, h, 9 * c)
+    case 'console': return round(x, y, w, h, 10 * c)
+    case 'bubble': return round(x, y, w, h, Math.min(h / 2, 19 * c))
+    case 'ticket': {
+      // Квиток: на краях півкола, у високої картки — під заголовком, де він відривається.
+      const k = 6 * c
+      const n = 6 * c
+      const top = (h > 90 ? STRIP - (y > 1 ? 2 : 1) : h / 2) - n - k
+      const low = h - top - 2 * n - 2 * k
+
+      return (
+        `M${x + k} ${y}h${w - 2 * k}a${k} ${k} 0 0 1 ${k} ${k}v${top}a${n} ${n} 0 0 0 0 ${2 * n}v${low}a${k} ${k} 0 0 1 ${-k} ${k}` +
+        `h${2 * k - w}a${k} ${k} 0 0 1 ${-k} ${-k}v${-low}a${n} ${n} 0 0 0 0 ${-2 * n}v${-top}a${k} ${k} 0 0 1 ${k} ${-k}z`
+      )
+    }
     case 'stone': {
       const k = 7 * c
 
@@ -99,6 +114,9 @@ export const plate = (skin: Skin, x: number, y: number, w: number, h: number, fi
 
 export const svg = (w: number, h: number, inside: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * 2}" height="${h * 2}">${inside}</svg>`
+
+// Порожній малюнок того самого розміру.
+export const blank = (source: string) => `${source.slice(0, source.indexOf('>') + 1)}</svg>`
 
 // Маленька прикраса на рамці, за якою видно тему.
 const trim = (skin: Skin, h: number) => {
@@ -139,16 +157,31 @@ const trim = (skin: Skin, h: number) => {
       )
     case 'neon':
       return `<path stroke="${skin.second}" stroke-width="2.5" d="M${w - 84} 1.500h60"/><path stroke="${skin.second}" stroke-width="7" opacity=".22" d="M${w - 84} 2h60"/>`
+    case 'ticket':
+      // Штрихкод квитка й дірочка від компостера.
+      return (
+        `<path stroke="${skin.dim}" stroke-width="2" d="M${w - 104} 13v17M${w - 94} 13v17M${w - 82} 13v17M${w - 64} 13v17M${w - 58} 13v17"/><path stroke="${skin.dim}" stroke-width="4" d="M${w - 99} 13v17M${w - 88} 13v17M${w - 75} 13v17M${w - 69} 13v17"/>` +
+        `<circle cx="${w - 34}" cy="21.500" r="6" fill="${skin.bg}" stroke="${skin.hot}" stroke-width="1.6"/>`
+      )
+    case 'console':
+      // Три лампочки, щілина з клаптем стрічки й гвинти по кутах.
+      return (
+        `<path fill="none" stroke="#f6efd8" stroke-width="1.4" d="${outline(skin, 3, 3, w - 6, h - 6)}"/>` +
+        [w - 114, w - 98, w - 82].map((x, i) => `<circle cx="${x}" cy="21" r="5.4" fill="#83734f"/><circle cx="${x}" cy="21" r="4" fill="${i === 1 ? '#741612' : '#c43022'}"/><path stroke="#ff9e88" stroke-width="1.6" d="M${x - 2} 19.200h2"/>`).join('') +
+        `<path fill="#4a5258" d="M${w - 66} 15h52v8h-52z"/><path fill="#c9d0d1" d="M${w - 66} 15h52v2.500h-52z"/><path fill="#15110d" d="M${w - 62} 18.500h44v2.500h-44z"/>` +
+        `<path fill="#d9d1b6" d="M${w - 56} 20h32v14h-32z"/><path fill="#2e4a38" d="M${w - 56} 20h2.500v14h-2.500zM${w - 26.5} 20h2.500v14h-2.500z"/><path stroke="#6b5836" stroke-width="1.4" d="M${w - 50} 25h13M${w - 50} 29.500h19"/>`
+      )
+    case 'bubble':
+      return [[w - 30, 22, 9], [w - 54, 15, 5.5], [w - 72, 27, 7], [w - 94, 17, 3.5], [w - 108, 27, 2.5]].map(([x, y, r]) =>
+        `<circle cx="${x}" cy="${y}" r="${r}" fill="${skin.second}" fill-opacity=".14" stroke="${skin.second}" stroke-opacity=".75" stroke-width="1.4"/><path fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" d="M${x! - r! * 0.5} ${y! - r! * 0.1}a${r! * 0.55} ${r! * 0.55} 0 0 1 ${r! * 0.45}-${r! * 0.45}"/>`).join('')
     default:
       return ''
   }
 }
 
-export const STRIP = 42
-
 const title = (skin: Skin, name: IconName, label: string, tag: string) =>
   icon(skin, name, 18, 10, 23, skin.hot) + words(skin, label, 54, skin.letters === 'pixel' ? 14 : 15, skin.letters === 'pixel' ? 14 : 12.5, skin.text, 'start', true) +
-  (tag === '' ? '' : words(skin, tag, WIDE - (['round', 'deco', 'tech', 'pixel'].includes(skin.shape) ? 126 : 20), skin.letters === 'pixel' ? 16 : 16, skin.letters === 'pixel' ? 10.5 : 10, skin.dim, 'end'))
+  (tag === '' ? '' : words(skin, tag, WIDE - (['round', 'deco', 'tech', 'pixel', 'ticket', 'bubble', 'console'].includes(skin.shape) ? 130 : 20), skin.letters === 'pixel' ? 16 : 16, skin.letters === 'pixel' ? 10.5 : 10, skin.dim, 'end'))
 
 // Картка цілком: рамка, смужка із заголовком і вміст.
 export const card = (skin: Skin, h: number, name: IconName, label: string, tag: string, inside: string) =>
@@ -249,5 +282,5 @@ export const divider = (skin: Skin, x: number, y: number, h: number) => `<path s
 export const volumeBar = (skin: Skin, level: number, isOn: boolean) => {
   const tall = 8 + level * 4.4
 
-  return svg(29, 40, `<path fill="${isOn ? skin.hot : skin.heat[1]}" d="${skin.shape === 'round' || skin.shape === 'brass' ? round(8, 34 - tall, 13, tall, 4) : `M8 ${34 - tall}h13v${tall}h-13z`}"/>`)
+  return svg(29, 40, `<path fill="${isOn ? skin.hot : skin.heat[1]}" d="${['round', 'brass', 'bubble'].includes(skin.shape) ? round(8, 34 - tall, 13, tall, 4) : `M8 ${34 - tall}h13v${tall}h-13z`}"/>`)
 }

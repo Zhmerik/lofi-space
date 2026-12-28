@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  7 live themes · 14 audio tracks · 4 tabs · English and Ukrainian
+  10 live themes · 20 audio tracks · 4 tabs · English and Ukrainian
 </p>
 
 ## Themes
@@ -25,7 +25,7 @@ A theme changes everything at once: the background behind the chat, the app's co
 <td width="50%" valign="top"><img src="docs/themes/castle.webp" alt="Theme “Winter Castle”"><br><b>Winter Castle</b><br>A tower in snowy mountains, with northern lights at night. Sound: wind and snow. Day and night follow the clock.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/themes/signal.webp" alt="Theme “Signal”"><br><b>Signal</b><br>A station on a red planet sends signals into the void. Sound: radio signals.</td>
+<td width="50%" valign="top"><img src="docs/themes/signal.webp" alt="Theme “Signal”"><br><b>Signal</b><br>A radio station high in the mountains: cold fog, a mast, a radar dome, and a fence. Two boards beside the chat show the time, limits, tasks, and focus. Sound: wind and radio, with a transmission coming in while Claude writes.</td>
 <td width="50%" valign="top"><img src="docs/themes/noir.webp" alt="Theme “Rainy Noir”"><br><b>Rainy Noir</b><br>A neon street, wet asphalt, and an elevated train. Sound: rain and a train.</td>
 </tr>
 <tr>
@@ -33,13 +33,20 @@ A theme changes everything at once: the background behind the chat, the app's co
 <td width="50%" valign="top"><img src="docs/themes/pixel-night.webp" alt="Theme “Pixel Night”"><br><b>Pixel Night</b><br>A windmill, a campfire, and a blossoming tree under the stars. Sound: a campfire and night sounds.</td>
 </tr>
 <tr>
-<td colspan="2" align="center" valign="top"><img src="docs/themes/midnight.webp" width="50%" alt="Theme “Midnight”"><br><b>Midnight</b><br>A lighthouse, a sailing ship, and northern lights over the sea. Sound: waves and a foghorn.</td>
+<td width="50%" valign="top"><img src="docs/themes/midnight.webp" alt="Theme “Midnight”"><br><b>Midnight</b><br>A lighthouse, a sailing ship, and northern lights over the sea. Sound: waves and a foghorn.</td>
+<td width="50%" valign="top"><img src="docs/themes/train.webp" alt="Theme “Night Train”"><br><b>Night Train</b><br>A compartment with a lamp and tea while mountains, villages, and forest roll by. Sound: rolling wheels.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/themes/deep.webp" alt="Theme “Underwater Station”"><br><b>Underwater Station</b><br>A big window onto jellyfish, corals, and a distant whale. Sound: sea and bubbles.</td>
+<td width="50%" valign="top"><img src="docs/themes/cruiser.webp" alt="Theme “Star Cruiser”"><br><b>Star Cruiser</b><br>A retro-futuristic control room with tape reels, an oscilloscope, and gauges for your limits. Sound: computer hum, and a printer while Claude writes.</td>
 </tr>
 </table>
 
+**Signal** and **Star Cruiser** are more than pictures: they show the time, coding time, prompts, tokens, usage limits with the time until they reset, tasks, focus, and whether Claude is working. You can keep the panel closed and still see it all. The other themes will get this too.
+
 ## Panel
 
-![The Work tab in every theme](docs/panel-en.png)
+![The Work tab in different themes](docs/panel-en.png)
 
 | Tab | What's there |
 |---|---|

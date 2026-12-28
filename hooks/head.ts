@@ -49,16 +49,36 @@ const cars = '<style>@keyframes car{from{transform:translateX(-12px)}to{transfor
 const wave = '<style>@keyframes wave{to{transform:translateX(-14px)}}</style><svg x="8" y="30" width="30" height="22" viewBox="0 0 30 22" overflow="hidden">' +
   '<path fill="none" stroke="#ff5a48" stroke-width="1.2" style="animation:wave 1.6s linear infinite" d="M0 11q3.500-14 7 0t7 0 7 0 7 0 7 0 7 0 7 0"/></svg>'
 
+// Стовпи з дротами пролітають за вікном, а між ними миготить ліхтар.
+const poles = '<style>@keyframes pole{to{transform:translateX(-250px)}}</style><svg x="8" y="6" width="208" height="58" viewBox="8 6 208 58" overflow="hidden">' +
+  `<g style="animation:pole 4.4s linear infinite">${[0, 250].map(x =>
+    `<path fill="#0a0a1c" d="M${x + 124} 18h3v48h-3zM${x + 116} 22h19v2h-19zM${x + 118} 28h15v2h-15z"/><path fill="none" stroke="#0a0a1c" stroke-width=".8" d="M${x} 24q63 14 125-1q63 14 125 1M${x} 30q63 14 125-1q63 14 125 1"/>`).join('')}</g>` +
+  '<g style="animation:pole 4.4s linear -2.6s infinite"><circle cx="238" cy="34" r="9" fill="#ffb060" opacity=".22"/><path fill="#ffe2a0" d="M235 33h6v2h-6z"/></g></svg>'
+
+// Бульбашки піднімаються тим самим способом, що й сніг, лише вгору.
+const rising = '<style>@keyframes rise{to{transform:translateY(-62px)}}@keyframes bob{0%,100%{transform:none}50%{transform:translateY(-6px)}}</style>' +
+  [[9, 9, 0.75], [7, 14, 0.45]].map(([count, seconds, opacity], k) => {
+    const d = grain(count!, 5 + k * 4, 206, 62).map(([x, y]) => (k === 0 ? `M${x + 9} ${y}h2v1h-2zM${x + 8} ${y + 1}h1v2h-1zM${x + 11} ${y + 1}h1v2h-1zM${x + 9} ${y + 3}h2v1h-2z` : `M${x + 9} ${y}h1v1h-1z`)).join('')
+
+    return `<g opacity="${opacity}" fill="#c8fbff" style="animation:rise ${seconds}s steps(62) infinite"><path d="${d}"/><path transform="translate(0 62)" d="${d}"/></g>`
+  }).join('')
+
+const jelly = (x: number, y: number, color: string, wait: number) =>
+  `<g transform="translate(${x} ${y})"><path fill="${color}" style="animation:bob 7s ease-in-out ${wait}s infinite" d="M3 0h6v1h-6zM1 1h10v2h-10zM0 3h12v3h-12zM1 7h1v6h-1zM4 7h1v9h-1zM7 7h1v8h-1zM10 7h1v5h-1z"/></g>`
+
 const OUTSIDE: Partial<Record<LookName, string>> = {
   waterfall:
     `<svg x="80" y="5" width="94" height="58" viewBox="80 5 94 58" overflow="hidden">${falling('fall', 34, 3, 'h1v7h-1z', 1.7, '#e8fbff', 0.4)}</svg>` +
     '<style>@keyframes mist{0%,100%{transform:none}50%{transform:translateX(9px)}}</style><g fill="#e8fbff" opacity=".2" style="animation:mist 11s steps(16) infinite"><ellipse cx="112" cy="60" rx="40" ry="6"/><ellipse cx="160" cy="61" rx="26" ry="5"/></g>',
   castle: falling('far', 46, 3, 'h1v1h-1z', 13, '#cfe2ff', 0.7, -9) + falling('near', 18, 7, 'h2v2h-2z', 8, '#ffffff', 0.85, -14),
-  signal: twinkle(7, 3, 44) + falling('dust', 20, 5, 'h2v1h-2z', 15, '#ffb8a0', 0.4, -40),
+  signal: twinkle(7, 3, 44) + falling('dust', 26, 5, 'h1v1h-1z', 14, '#e4edf0', 0.6, -40),
   noir: falling('rain', 52, 3, 'h1v5h-1z', 0.9, '#a8c8ff', 0.42, -6) + falling('drops', 14, 11, 'h1v2h-1z', 6, '#d8ecff', 0.5),
   eternal: cars,
   'pixel-night': twinkle(8, 3, 34) + petals,
   midnight: twinkle(9, 3, 26) + '<style>@keyframes sky{0%,100%{opacity:0}50%{opacity:.42}}</style><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#6ff0d0" stop-opacity="0"/><stop offset=".6" stop-color="#6ff0d0" stop-opacity=".6"/><stop offset="1" stop-color="#6ff0d0" stop-opacity="0"/></linearGradient><path fill="url(#sky)" style="animation:sky 9s steps(16) infinite" d="M0 10h224v46h-224z"/>',
+  train: twinkle(6, 3, 20) + poles,
+  deep: rising + jelly(142, 24, '#ff9ccf', 0) + jelly(158, 14, '#b69cff', -3.5),
+  cruiser: `<svg x="14" y="8" width="196" height="50" viewBox="14 8 196 50" overflow="hidden">${falling('sand', 26, 5, 'h3v1h-3z', 9, '#ffe0a8', 0.45, -70)}</svg>`,
 }
 
 const ONTOP: Partial<Record<LookName, string>> = {
@@ -69,6 +89,9 @@ const ONTOP: Partial<Record<LookName, string>> = {
   eternal: glow(26, 46, 34, '#ffe090', 8),
   'pixel-night': glow(28, 44, 32, '#ffc8a0', 6) + sleep(196, 34, '#ffffff'),
   midnight: glow(25, 38, 34, '#ffd080', 5),
+  train: glow(32, 40, 36, '#ffc070', 6) + steam(65, 37) + sleep(166, 24, '#fff0dc'),
+  deep: glow(68, 48, 24, '#ff9cd0', 5) + sleep(204, 24, '#d8fbff'),
+  cruiser: glow(13, 59, 9, '#ff7a58', 4) + steam(146, 48) + glow(186, 46, 20, '#ffd890', 7),
 }
 
 export const sceneHead = (name: LookName, skin: Skin, face: Face) => {

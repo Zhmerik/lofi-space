@@ -77,11 +77,14 @@ export const MODES: { name: ModeName; icon: IconName; label: Both; text: Both }[
 export const PLACES: Record<LookName, Both> = {
   waterfall: { uk: 'Вода і птахи', en: 'Water and birds' },
   castle: { uk: 'Вітер і сніг', en: 'Wind and snow' },
-  signal: { uk: 'Радіосигнали', en: 'Radio signals' },
+  signal: { uk: 'Радіостанція', en: 'Radio station' },
   noir: { uk: 'Дощ і потяг', en: 'Rain and train' },
   eternal: { uk: 'Гул міста', en: 'City hum' },
   'pixel-night': { uk: 'Вогнище й ніч', en: 'Fire and night' },
   midnight: { uk: 'Хвилі й маяк', en: 'Waves and foghorn' },
+  train: { uk: 'Стукіт коліс', en: 'Rolling wheels' },
+  deep: { uk: 'Море й бульбашки', en: 'Sea and bubbles' },
+  cruiser: { uk: 'Машинний зал', en: 'Computer room' },
 }
 
 // Блоки вкладки «Робота»: у налаштуваннях кожен можна сховати.

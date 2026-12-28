@@ -1,20 +1,22 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
-import type { BlockName, Chat, Day, Daytime, FocusTimer, Happening, Journal, Language, Link, LookName, ModeName, Note, Phase, Prompt, Choices, SoundName, Tab, Task, Usage } from '../types'
+import type { BlockName, Chat, Day, Daytime, FocusTimer, Happening, Journal, Language, Limit, Link, LookName, ModeName, Note, Phase, Prompt, Choices, SoundName, Tab, Task, Turn, Usage, Work } from '../types'
 import { themeCard } from './card'
 import type { Face } from './clock'
 import { BLOCKS, MODES, PLACES, PROMPTS } from './content'
-import { bigButton, chip, heading, longButton, tab as tabButton, taskRow, tile, volumeBar } from './draw'
+import { bigButton, blank, chip, heading, longButton, tab as tabButton, taskRow, tile, volumeBar } from './draw'
 import { told as translated } from './events'
 import type { IconName } from './icons'
 import { added, clockText, dayKey, heatOf, NO_DAY, PAUSE, streakOf, totalDays, workedSince } from './journal'
 import { isOurs, LOOKS, SCENE } from './looks'
+import { BROAD, gauges, placeOf, SLIM, slipRows, TALL } from './readings'
+import type { Known } from './readings'
 import { gather, groupOf, isLink, placed, toggled } from './notes'
 import { drawShot } from './shots'
 import type { Shot } from './shots'
 import { SKINS } from './skins'
-import { soundOf, SOUNDS } from './sounds'
+import { hasWriting, soundOf, SOUNDS } from './sounds'
 import { STILLS } from './stills'
 import { DAYTIMES, lightFor } from './sun'
 import { homeLanguage, LANGUAGES, WORDS } from './words'
@@ -49,7 +51,7 @@ const look = atom({ plugin: 'lofi-space', key: 'look' } as const, 'waterfall', {
 const timer = atom({ plugin: 'lofi-space', key: 'timer' } as const, IDLE, { shape: 'timer-1' })
 const tab = atom({ plugin: 'lofi-space', key: 'tab' } as const, 'work', { shape: 'tab-1' })
 const answer = atom({ plugin: 'lofi-space', key: 'answer' } as const, '', { shape: 'answer-1' })
-const usage = atom({ plugin: 'lofi-space', key: 'usage' } as const, { context: 0, limits: [] }, { shape: 'usage-2' })
+const usage = atom({ plugin: 'lofi-space', key: 'usage' } as const, { context: 0, limits: [] }, { shape: 'usage-3' })
 const backdrop = atom({ plugin: 'lofi-space', key: 'backdrop' } as const, '', { shape: 'backdrop-1' })
 
 const daytime = atom({ plugin: 'lofi-space', key: 'daytime' } as const, 'auto', { shape: 'daytime-1' })
@@ -60,10 +62,17 @@ const anchor = atom({ plugin: 'lofi-space', key: 'anchor' } as const, 0, { shape
 const journal = atom({ plugin: 'lofi-space', key: 'journal' } as const, { days: {}, chat: NO_CHAT, events: [] }, { shape: 'journal-1' })
 const tasks = atom({ plugin: 'lofi-space', key: 'tasks' } as const, [], { shape: 'tasks-1' })
 const settings = atom({ plugin: 'lofi-space', key: 'tuning' } as const, PLAIN, { shape: 'tuning-2' })
-const room = atom({ plugin: 'lofi-space', key: 'room' } as const, { pane: 0, gutter: 0 }, { shape: 'room-1' })
+const room = atom({ plugin: 'lofi-space', key: 'room' } as const, { pane: 0, gutter: 0, side: 0 }, { shape: 'room-2' })
+
+const work = atom({ plugin: 'lofi-space', key: 'work' } as const, { isOn: false, at: 0 }, { shape: 'work-1' })
+const turns = atom({ plugin: 'lofi-space', key: 'turns' } as const, [], { shape: 'turns-1' })
 
 // Ширина однієї клітинки біля поля вводу, у точках екрана.
 const CELL = 6.6
+
+// Відступ роздруківки від чату й від низу, у клітинках тексту: так вона лягає на папір, який малює сцена.
+const ASIDE = 7.5
+const LIFT = 2.6
 
 // Слова тією мовою, яку людина вибрала в налаштуваннях.
 const words = async ($: EngineInterface) => WORDS[(await read($, settings)).language]
@@ -351,36 +360,7 @@ let isSceneAsked = false
 // Сцена, що стоїть зараз, і номер останньої зміни теми: лише остання має право попереджати.
 let standing = ''
 let themeTurn = 0
-
-// Прокрутку мод не перехоплює: з гачком на ui.scroll рушій іноді повертає панель на старе місце.
-// Він лише бачить рядок, з якого панель малюється, і рахує ривки: вниз, угору й знову вниз за пів секунди.
-let trail: { at: number; offset: number }[] = []
-let scrolls = { moves: 0, jerks: 0, isSaving: false }
-
-const watchScroll = ($: EngineInterface, at: number, offset: number) => {
-  const last = trail.at(-1)
-
-  if (last?.offset === offset) {
-    return
-  }
-  trail = [...trail.filter(one => at - one.at < 500), { at, offset }].slice(-4)
-
-  if (last === undefined) {
-    return
-  }
-  const [a, b, c, d] = trail.map(one => one.offset)
-  const isJerk = a !== undefined && b !== undefined && c !== undefined && d !== undefined && (b - a) * (c - b) < 0 && (c - b) * (d - c) < 0
-  scrolls = { ...scrolls, moves: scrolls.moves + 1, jerks: scrolls.jerks + (isJerk ? 1 : 0) }
-
-  if (!scrolls.isSaving) {
-    scrolls = { ...scrolls, isSaving: true }
-    $.clock.after(5000, () => {
-      note(`scroll: ${scrolls.moves} moves, ${scrolls.jerks} jerks`)
-      scrolls = { moves: 0, jerks: 0, isSaving: false }
-      void $.store.set('background-log', log)
-    })
-  }
-}
+let isWriting = false
 
 const note = (line: string) => {
   log = [...log, line].slice(-40)
@@ -399,6 +379,22 @@ const openPane = async ($: EngineInterface) => {
   return opened.isPlaced
 }
 
+// Пульт друкує, поки Claude відповідає: звук теми міняється, картинка лишається. Коротких пауз між ходами не чути.
+const syncWriting = ($: EngineInterface) => {
+  $.clock.after(700, async () => {
+    const isOn = (await read($, work)).isOn
+    const name = await read($, look)
+
+    if (isOn !== isWriting) {
+      isWriting = isOn
+
+      if (hasWriting(name) && (await read($, sound)) !== 'off' && (await read($, backdrop)) !== 'hidden') {
+        await setTheme($, name)
+      }
+    }
+  })
+}
+
 const setTheme = async ($: EngineInterface, name: LookName) => {
   const { theme: plainTheme, label } = LOOKS.find(one => one.name === name) ?? LOOKS[0]!
   const { language, volume } = await read($, settings)
@@ -413,7 +409,7 @@ const setTheme = async ($: EngineInterface, name: LookName) => {
   }
   await update($, backdrop, () => '')
 
-  const audible = soundOf(name, await read($, sound), volume)
+  const audible = soundOf(name, await read($, sound), volume, isWriting)
   const theme = audible ? { ...base, sound: audible } : base
   let reason = ''
 
@@ -494,6 +490,11 @@ const syncMinute = async ($: EngineInterface) => {
 
   if ((await read($, minute)) !== now) {
     await update($, minute, () => now)
+
+    // Ліміти оновлюються й тоді, коли людина просто дивиться на екран.
+    if (now % 5 === 0) {
+      await refreshUsage($)
+    }
   }
 }
 
@@ -541,19 +542,48 @@ const untilText = (ms: number, say: Words) => {
   return hours > 0 ? `${say.hours(hours)} ${say.minutes(minutes % 60)}` : say.minutes(minutes)
 }
 
+const limitsFrom = (held: unknown): Limit[] =>
+  Array.isArray(held)
+    ? held.filter((one): one is Limit => typeof one?.kind === 'string' && typeof one.percent === 'number' && typeof one.at === 'number' && typeof one.resets === 'string')
+    : []
+
 const refreshUsage = async ($: EngineInterface) => {
   const { context, rateLimits } = await $.session.usage()
+  const before = await read($, usage)
   const now = await $.clock.now()
   const say = await words($)
+  // До першої відповіді застосунок лімітів ще не знає: тоді лишаються останні відомі.
+  const old = before.limits.length > 0 ? before.limits : limitsFrom(await $.store.get('limits'))
   const next: Usage = {
     context: Math.round(context.percent ?? 0),
-    limits: rateLimits.filter(one => one.kind in say.limitFull).map(one => ({
+    limits: rateLimits.length === 0 ? old.map(one => (one.at > now ? { ...one, resets: untilText(one.at - now, say) } : { ...one, percent: 0, resets: '', at: 0 })) : rateLimits.filter(one => one.kind in say.limitFull).map(one => ({
       kind: one.kind,
       percent: Math.round(one.percentUsed),
       resets: one.resetsAt === undefined ? '' : untilText(Date.parse(one.resetsAt) - now, say),
+      at: one.resetsAt === undefined ? 0 : Date.parse(one.resetsAt),
     })),
   }
-  await update($, usage, () => next)
+
+  if (JSON.stringify(before) !== JSON.stringify(next)) {
+    await update($, usage, () => next)
+
+    if (rateLimits.length > 0) {
+      await $.store.set('limits', next.limits)
+    }
+  }
+}
+
+// Усе, що показують прилади й роздруківка теми корабля.
+const knownNow = async ($: EngineInterface): Promise<Known> => {
+  const now = await $.clock.now()
+  const { days, events } = await read($, journal)
+  const { language } = await read($, settings)
+  const { pane, gutter, side } = await read($, room)
+
+  return {
+    now, language, place: placeOf(pane, gutter, side), today: days[dayKey(now)] ?? NO_DAY, timer: await read($, timer), usage: await read($, usage), work: await read($, work),
+    turns: await read($, turns), tasks: await read($, tasks), events: events.map(one => translated(one, language)),
+  }
 }
 
 // ---------- малюнки ----------
@@ -635,6 +665,13 @@ export const register: Register = on => {
     return next({ ...e, context: [...(e.context ?? []), mine] })
   })
 
+  // Застосунок сам каже, коли ліміти чи пам'ять розмови зрушили.
+  on('session.measure', async ($, e, next) => {
+    await refreshUsage($)
+
+    return next(e)
+  })
+
   on('turn.complete', async ($, e, next) => {
     const tokens = e.usage ? e.usage.input_tokens + e.usage.output_tokens + e.usage.cache_creation_input_tokens : 0
 
@@ -646,6 +683,10 @@ export const register: Register = on => {
       await onActivity($, { tokens }, true)
       const { events } = await words($)
       await remember($, 'chat', e.isAborted ? events.answerStopped : events.answered)
+      const at = await $.clock.now()
+      const since = await read($, work)
+      const turn: Turn = { at, took: since.isOn ? at - since.at : 0, isStopped: e.isAborted === true }
+      await update($, turns, all => [turn, ...all].slice(0, 12))
 
       if (e.answer !== '') {
         await update($, answer, () => e.answer.slice(0, 20_000))
@@ -686,7 +727,8 @@ export const register: Register = on => {
     }
     const { Shader, Svg } = $.ui.resolve(e)
     await read($, minute)
-    const place = await read($, room)
+    const { pane, gutter } = await read($, room)
+    const place = { pane, gutter }
     const sunny = { ...place, ...lightFor(await read($, daytime), new Date(await $.clock.now())) }
     // Поки відеокарта готує сцену, видно лише м'які барви цієї ж сцени.
     const calm = <Svg source={still} alt={(await words($)).scene} />
@@ -694,26 +736,57 @@ export const register: Register = on => {
     switch (scene) {
       case 'waterfall': return <Shader module="./waterfall.ts" values={sunny}>{calm}</Shader>
       case 'castle': return <Shader module="./castle.ts" values={sunny}>{calm}</Shader>
-      case 'signal': return <Shader module="./signal.ts" values={place}>{calm}</Shader>
+      case 'signal': return <Shader module="./signal.ts" values={gauges(await knownNow($))}>{calm}</Shader>
       case 'noir': return <Shader module="./noir.ts" values={place}>{calm}</Shader>
       case 'eternal': return <Shader module="./eternal.ts" values={place}>{calm}</Shader>
       case 'pixel-night': return <Shader module="./pixel-night.ts" values={place}>{calm}</Shader>
       case 'midnight': return <Shader module="./midnight.ts" values={place}>{calm}</Shader>
+      case 'train': return <Shader module="./train.ts" values={place}>{calm}</Shader>
+      case 'deep': return <Shader module="./deep.ts" values={place}>{calm}</Shader>
+      case 'cruiser': return <Shader module="./cruiser.ts" values={gauges(await knownNow($))}>{calm}</Shader>
       default: return calm
     }
   })
 
-  // Звідси мод дізнається, де в чаті стоять повідомлення. Сам він тут нічого не малює.
+  // Звідси мод дізнається, де в чаті стоять повідомлення. А в темі корабля тут друкується стрічка зі справами й журналом.
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const now = { pane: Math.round(e.props.floatColumns * CELL), gutter: Math.round(e.props.maxColumns * CELL + 8) }
     const was = await read($, room)
 
     if (e.surface === 'desktop' && now.pane > 0 && (was.pane !== now.pane || was.gutter !== now.gutter)) {
       note(`room: ${e.props.floatColumns} columns, ${e.props.maxColumns} beside, ${e.props.floatRows} rows`)
-      $.clock.after(30, () => void update($, room, () => now))
+      // Чат поширшав якраз на ширину панелі — отже, її сховали.
+      const grown = (now.pane - was.pane) / Math.max(1, was.side)
+      $.clock.after(30, () => void update($, room, old => ({ ...now, side: was.pane > 0 && grown > 0.85 && grown < 1.2 ? 0 : old.side })))
     }
+    const { isWorking, maxColumns, floatRows } = e.props
+    const at = await $.clock.now()
 
-    return next(e)
+    if ((await read($, work)).isOn !== isWorking) {
+      $.clock.after(30, async () => {
+        await update($, work, was => (was.isOn === isWorking ? was : { isOn: isWorking, at }))
+        syncWriting($)
+      })
+    }
+    const columns = Math.min(BROAD, Math.floor(maxColumns - ASIDE - 1))
+
+    if (e.surface !== 'desktop' || columns < SLIM || floatRows < 10 || (await read($, look)) !== 'cruiser' || (await read($, backdrop)) === 'hidden') {
+      return next(e)
+    }
+    await read($, minute)
+    const say = await words($)
+    const { minute: minuteWord, hour, ago, now: justNow } = say.screen
+    const sheet = { rows: slipRows(await knownNow($), say), columns, tall: TALL, units: { minute: minuteWord, hour, ago, now: justNow } }
+    const { Box, Client } = $.ui.resolve(e)
+
+    // Відлік іде від правого краю поля вводу. Тла немає: папір під літерами намальовано в сцені.
+    return (
+      <Box width={0} height={1}>
+        <Box position="absolute" left={ASIDE} bottom={LIFT} width={columns} height={TALL}>
+          <Client key="slip" module="./readout.tsx" props={sheet} width={columns} height={TALL} />
+        </Box>
+      </Box>
+    )
   })
 
   // Виділений текст можна приколоти на дошку правою кнопкою миші.
@@ -736,8 +809,21 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('ui.close', { id: PANE }, async ($, e, next) => {
+    await update($, room, old => (old.side === 0 ? old : { ...old, side: 0 }))
+
+    return next(e)
+  })
+
+  // Прокрутку мод не перехоплює: з гачком на ui.scroll рушій іноді повертає панель на старе місце.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)
+    // Панель забирає місце праворуч від чату, і сцена має це знати.
+    const side = e.surface === 'desktop' && e.props.placement === 'dock' ? Math.round(e.props.bodyColumns * CELL + 24) : 0
+
+    if (Math.abs((await read($, room)).side - side) > 6) {
+      $.clock.after(30, () => void update($, room, old => ({ ...old, side })))
+    }
     const drop = await read($, dropping)
     const chosenLook = await read($, look)
     const clock = await read($, timer)
@@ -746,12 +832,27 @@ export const register: Register = on => {
     const kept = await read($, journal)
     const since = await read($, anchor)
     const now = await $.clock.now()
-    watchScroll($, now, e.props.scroll.offset)
     const skin = SKINS[chosenLook]
     const { language } = own
     const say = WORDS[language]
     const face: Face = { phase: clock.phase, at: since === 0 ? now : since, endsAt: clock.endsAt, minutes: clock.minutes }
     const isShown = (name: BlockName) => !own.hidden.includes(name)
+
+    // Змінений малюнок застосунок замінює новим, і поки той вантажиться, місця під ним немає: панель коротшає й прокрутка стрибає.
+    // Тому місце тримає порожній малюнок такого самого розміру, який ніколи не змінюється, а справжній лежить поверх нього.
+    const steady = (source: string, item: RenderElement) => {
+      if (e.surface !== 'desktop') {
+        return item
+      }
+      const { Svg } = $.ui.resolve(e)
+
+      return (
+        <Box flexDirection="column" position="relative">
+          <Svg source={blank(source)} alt=" " />
+          <Box position="absolute" left={0} top={0} width="100%" flexDirection="column">{item}</Box>
+        </Box>
+      )
+    }
 
     // Малюнок там, де їх видно; у терміналі замість нього стоять ті самі слова.
     const image = (source: string, alt: string) => {
@@ -760,7 +861,7 @@ export const register: Register = on => {
       }
       const { Svg } = $.ui.resolve(e)
 
-      return <Svg source={source} alt={alt} />
+      return steady(source, <Svg source={source} alt={alt} />)
     }
 
     const shown = (shot: Shot, alt: string) => image(drawShot(shot), alt)
@@ -773,11 +874,11 @@ export const register: Register = on => {
       }
       const { Svg } = $.ui.resolve(e)
 
-      return (
+      return steady(source, (
         <Button key={name} label={label} plain onPress={press}>
           <Svg source={source} alt={label} />
         </Button>
-      )
+      ))
     }
 
     // Ряд, де кожна кнопка займає свою частку ширини.
