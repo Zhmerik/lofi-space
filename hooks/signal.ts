@@ -1,35 +1,7 @@
 import {
-  abs,
-  atan,
-  buffer,
-  clamp,
-  composer,
-  cos,
-  dt,
-  floor,
-  int,
-  length,
-  max,
-  min,
-  mix,
-  mod,
-  picture,
-  shader,
-  signed,
-  sin,
-  size,
-  smoothstep,
-  sqrt,
-  still,
-  table,
-  time,
-  unsigned,
-  values,
-  vec2,
-  vec3,
-  vec4,
+  type Buffer, abs, atan, buffer, clamp, composer, cos, dt, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size,
+  smoothstep, sqrt, still, table, time, unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
-import type { Buffer } from 'claude-code/shader'
 
 // Сигнал: радіостанція високо в горах, у холодному тумані. Чат стоїть у воротах, обабіч — два табло на стовпах.
 // art: нерухома частина, рахується один раз; words: написи обома мовами; spin: отримані числа й плавні значення;
@@ -54,6 +26,14 @@ const noise = (x: number, y: number, s: number): number => {
 
   return mix(mix(hash(i, j, s), hash(i + 1, j, s), u), mix(hash(i, j + 1, s), hash(i + 1, j + 1, s), u), g * g * (3 - 2 * g))
 }
+// Те саме для рядка: коли y ціле, двовимірний шум зводиться до двох точок.
+const noise1 = (x: number, y: number, s: number): number => {
+  const i = floor(x)
+  const f = x - i
+
+  return mix(hash(i, y, s), hash(i + 1, y, s), f * f * (3 - 2 * f))
+}
+
 
 const fbm = (x: number, y: number, s: number): number => noise(x, y, s) * 0.55 + noise(x * 2.1, y * 2.1, s + 1) * 0.29 + noise(x * 4.3, y * 4.3, s + 2) * 0.16
 
@@ -247,7 +227,7 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   }
 
   if (isRing && (d > 1 || rv < 0)) {
-    c = mix(c, vec3(0.8, 0.83, 0.84), 0.2 + 0.12 * noise(ring * 24, 1, 35))
+    c = mix(c, vec3(0.8, 0.83, 0.84), 0.2 + 0.12 * noise1(ring * 24, 1, 35))
   }
 
   // хребти: що ближче, то темніше
@@ -335,7 +315,7 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   }
 
   // засніжений майданчик
-  const ground = H * 0.225 - o * 0.09 + 3 * noise(x / 30, 1, 90)
+  const ground = H * 0.225 - o * 0.09 + 3 * noise1(x / 30, 1, 90)
 
   if (y < ground) {
     const v = ground - y
@@ -438,7 +418,7 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   }
 
   // сніг на верхівці табло
-  if (abs(u) < WIDE + 4 && v >= TALL + 4 && v < TALL + 6 + 4 * noise(x / 13, 4, 103)) {
+  if (abs(u) < WIDE + 4 && v >= TALL + 4 && v < TALL + 6 + 4 * noise1(x / 13, 4, 103)) {
     paint(vec3(0.66, 0.72, 0.76), 0.96)
   }
 
@@ -599,7 +579,7 @@ const live: Buffer = buffer({ scale: 0.6, filter: 'nearest' }, p => {
         const b = floor((u + 78) / 3)
         const e = v - 70.5
         const slow = noise(b / 5 - time * 0.7, time * 0.5, 210)
-        const fast = noise(b / 1.4, time * 2.4, 211) * (0.25 + noise(b / 7 + time * 0.8, 3, 212)) * 1.15
+        const fast = noise(b / 1.4, time * 2.4, 211) * (0.25 + noise1(b / 7 + time * 0.8, 3, 212)) * 1.15
         const tall = 1 + slow * 3.4 + busy * fast * 15
         mark(abs(e) < 16 && abs(u) < 78 && mod(v, 8) < 1 && mod(u, 4) < 1, 0.1, bone)
         mark(mod(u + 78, 3) < 2 && abs(e) < tall, 0.5 + busy * 0.45, mix(vec3(0.5, 0.62, 0.66), red, busy))
@@ -781,6 +761,6 @@ const live: Buffer = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(vec3(c + (hash(x, y, floor(time * 8)) - 0.5) * 0.012), 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
 export default shader({ fps: 60, passes: [art, words, spin, haze, live, show] })

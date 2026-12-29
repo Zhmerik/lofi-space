@@ -1,5 +1,5 @@
 import {
-  abs, buffer, clamp, composer, floor, fract, int, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time, unsigned, values,
+  abs, buffer, clamp, composer, floor, int, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time, unsigned, values,
   vec2, vec3, vec4,
 } from 'claude-code/shader'
 
@@ -54,6 +54,17 @@ const noise = (x: number, y: number, s: number): number => {
 const fbm = (x: number, y: number, s: number): number =>
   noise(x, y, s) * 0.5 + noise(x * 2, y * 2, s + 1) * 0.27 + noise(x * 4, y * 4, s + 2) * 0.15 + noise(x * 8, y * 8, s + 3) * 0.08
 
+// Те саме для рядка: коли y ціле, двовимірний шум зводиться до двох точок.
+const noise1 = (x: number, y: number, s: number): number => {
+  const i = floor(x)
+  const f = x - i
+
+  return mix(hash(i, y, s), hash(i + 1, y, s), f * f * (3 - 2 * f))
+}
+
+const fbm1 = (x: number, y: number, s: number): number =>
+  noise1(x, y, s) * 0.5 + noise1(x * 2, y * 2, s + 1) * 0.27 + noise1(x * 4, y * 4, s + 2) * 0.15 + noise1(x * 8, y * 8, s + 3) * 0.08
+
 // Мод повідомляє ширину чату й поле збоку: сцена стає там, де справді стоять повідомлення.
 const room = values({ pane: [0, 3072], gutter: [0, 1024], light: [0, 1], warm: [0, 1] })
 
@@ -80,7 +91,7 @@ const column = (W: number) => {
 const mount = (x: number, y: number, px: number, py: number, wide: number, calm: number, s: number): number => {
   const side = x < px ? -1 : 1
   const t = (x - px) * side
-  const top = py - t * wide + (fbm(x / 34, 4, s) - 0.5) * 52 + (hash(floor(x / 3), 1, s) - 0.5) * 5 - 6 * smoothstep(0, 9, t)
+  const top = py - t * wide + (fbm1(x / 34, 4, s) - 0.5) * 52 + (hash(floor(x / 3), 1, s) - 0.5) * 5 - 6 * smoothstep(0, 9, t)
 
   if (y > top) {
     return -9
@@ -107,12 +118,12 @@ const mount = (x: number, y: number, px: number, py: number, wide: number, calm:
 const ridge = (x: number, y: number, base: number, slant: number, tree: number, s: number): number => {
   const gap = tree * 0.36
   const g = floor(x / gap)
-  let hit = y < base + slant * x + (fbm(x / 80, 3, s + 5) - 0.5) * tree * 2.4 ? 1 : 0
+  let hit = y < base + slant * x + (fbm1(x / 80, 3, s + 5) - 0.5) * tree * 2.4 ? 1 : 0
 
   for (let i = -2; i < 3; i++) {
     const a = g + i
     const cx = (a + 0.2 + 0.6 * hash(a, 1, s)) * gap
-    const ground = base + slant * cx + (fbm(cx / 80, 3, s + 5) - 0.5) * tree * 2.4
+    const ground = base + slant * cx + (fbm1(cx / 80, 3, s + 5) - 0.5) * tree * 2.4
     const h = tree * (0.5 + 0.8 * hash(a, 2, s))
     const t = ground + h - y
 
@@ -270,9 +281,9 @@ const cliff = (x: number, y: number, s: number, dark: number): number => {
 }
 
 const plateau = (l: number, H: number): number =>
-  floor(H * 0.3 - 15 * smoothstep(-70, 26, l) + 7 * smoothstep(-90, -190, l) + (noise(l / 21, 5, 640) - 0.5) * 7)
+  floor(H * 0.3 - 15 * smoothstep(-70, 26, l) + 7 * smoothstep(-90, -190, l) + (noise1(l / 21, 5, 640) - 0.5) * 7)
 
-const lower = (l: number, H: number): number => floor(H * 0.135 + 34 * smoothstep(-216, -96, l) + 9 * smoothstep(-90, -52, l) + (noise(l / 26, 5, 650) - 0.5) * 6)
+const lower = (l: number, H: number): number => floor(H * 0.135 + 34 * smoothstep(-216, -96, l) + 9 * smoothstep(-90, -52, l) + (noise1(l / 26, 5, 650) - 0.5) * 6)
 
 // У четвертому каналі — матеріал: 0 небо, 0.2 гори, 0.3–0.4 ліс у тумані, 0.6 замок і скелі, 0.8 світло, 1 ялини спереду.
 const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
@@ -335,15 +346,15 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   }
 
   // скелі праворуч
-  const wall = 26 + (fbm(y / 50, 5, 500) - 0.5) * 78 + (noise(y / 6, 3, 505) - 0.5) * 9 + 46 * smoothstep(0.36, 0.56, y / H) - 34 * smoothstep(0.24, 0, y / H)
-  const roof = H * (0.47 + 0.17 * smoothstep(40, 210, r)) + (fbm(x / 34, 7, 510) - 0.5) * 54 + (hash(floor(x / 4), 1, 512) - 0.5) * 4
+  const wall = 26 + (fbm1(y / 50, 5, 500) - 0.5) * 78 + (noise1(y / 6, 3, 505) - 0.5) * 9 + 46 * smoothstep(0.36, 0.56, y / H) - 34 * smoothstep(0.24, 0, y / H)
+  const roof = H * (0.47 + 0.17 * smoothstep(40, 210, r)) + (fbm1(x / 34, 7, 510) - 0.5) * 54 + (hash(floor(x / 4), 1, 512) - 0.5) * 4
 
   for (let k = 0; k < 4; k++) {
     wood(pine(x, y, HALF + 88 + k * 37, H * (0.5 + 0.037 * k), 74 + 40 * hash(k, 1, 520), 530 + k), 0.6)
   }
 
   if (r > wall && y < roof) {
-    const isTop = roof - y < 3 + 4 * noise(x / 6, 2, 545)
+    const isTop = roof - y < 3 + 4 * noise1(x / 6, 2, 545)
     paint(isTop ? 35 : cliff(x, y, 540, 0.2 + smoothstep(60, 210, r) * 0.9), 0.6)
   }
 
@@ -388,7 +399,7 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
 
   // виступ скелі, на якому стоїть замок
   const top = plateau(l, H)
-  const rim = 40 - (top - y) * 0.36 - 22 * smoothstep(30, 90, top - y) + (noise(y / 9, 11, 565) - 0.5) * 16
+  const rim = 40 - (top - y) * 0.36 - 22 * smoothstep(30, 90, top - y) + (noise1(y / 9, 11, 565) - 0.5) * 16
 
   if (y < top && l < rim) {
     paint(top - y < 3 ? 35 : cliff(x, y, 570, 0.3 + 1.1 * smoothstep(26, -120, l - rim)), 0.6)
@@ -396,7 +407,7 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
 
   // парапет зі сніговими шапками
   if (l > -52 && l < 38 && y >= top - 7 && y < top + 9) {
-    const m = mod(l + floor(noise(l / 9, 1, 641) * 3), 12)
+    const m = mod(l + floor(noise1(l / 9, 1, 641) * 3), 12)
     const v = y - top
 
     if (v < 3 || m < 8) {
@@ -408,7 +419,7 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   // нижній мур із брамою
   const lane = lower(l, H)
 
-  if (l < -34 && y < lane + 8 && y > lane - 70 - 14 * noise(l / 12, 2, 655)) {
+  if (l < -34 && y < lane + 8 && y > lane - 70 - 14 * noise1(l / 12, 2, 655)) {
     const m = mod(l + 3, 13)
     const v = y - lane
 
@@ -427,10 +438,10 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   }
 
   // передній план
-  const ground = H * 0.02 + (abs(x) / 400) * H * 0.045 + (fbm(x / 40, 13, 720) - 0.5) * 20
+  const ground = H * 0.02 + (abs(x) / 400) * H * 0.045 + (fbm1(x / 40, 13, 720) - 0.5) * 20
 
   if (y < ground) {
-    paint(ground - y < 2 && noise(x / 9, 1, 725) > 0.5 ? 34 : 43, 1)
+    paint(ground - y < 2 && noise1(x / 9, 1, 725) > 0.5 ? 34 : 43, 1)
   }
 
   for (let k = 0; k < 9; k++) {
@@ -461,6 +472,21 @@ const haze = buffer({ scale: 0.075, filter: 'linear' }, p => {
   )
 })
 
+// Однакове для всього стовпчика рахується раз на стовпчик.
+const lanes = buffer({ size: [2048, 2], float: 32, filter: 'nearest' }, p => {
+  const x = p.cell.x - 1024
+  const n = p.cell.y
+
+  return vec4(
+    15 * sin(x / 62 + time * 0.16 + n * 2) + 7 * sin(x / 23 - time * 0.23 + n), 52 + 34 * line(x / 9 + time * 0.5, 128 + n), 0.55 + 0.45 * line(x / 4 - time * 0.7, 131 + n),
+    sin(time * 1.1 + floor(x / 60)) * line((x - time * 30) / 110, 101) * 2.4,
+  )
+})
+
+// Спільне для всього кадру: мерехтіння вогнів рахується раз, а не для кожної клітинки.
+const pulse = buffer({ size: [10, 1], float: 32, filter: 'nearest' }, p => vec4(line(time * 2 + p.cell.x * 9, 151), line(time * 7 + p.cell.x * 5, 160), 0, 0))
+const beat = (n: number): vec4 => pulse.at(vec2(n, 0))
+
 const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const W = live.size.x
   const H = live.size.y
@@ -473,7 +499,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const air = haze.sample(p.uv)
 
   // передні ялини ледь хитаються, верхівки сильніше
-  const sway = floor(sin(time * 1.1 + floor(x / 60)) * line((x - time * 30) / 110, 101) * 2.4 * smoothstep(0, 0.32, y / H) + 0.5)
+  const sway = floor(lanes.at(vec2(x + 1024, 0)).a * smoothstep(0, 0.32, y / H) + 0.5)
   const still = fetch(x, y)
   const moved = sway !== 0 ? fetch(x + sway, y) : still
   const pic = moved.a > 0.95 ? moved : still.a > 0.95 ? fetch(x + sway * 3, y) : still
@@ -543,9 +569,9 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   // полярне сяйво
   if (pic.a < 0.25 && dark > 0.02) {
     const veil = (n: number) => {
-      const foot = H * (0.76 + 0.07 * n) + 15 * sin(x / 62 + time * 0.16 + n * 2) + 7 * sin(x / 23 - time * 0.23 + n)
-      const up = (y - foot) / (52 + 34 * line(x / 9 + time * 0.5, 128 + n))
-      const ray = 0.55 + 0.45 * line(x / 4 - time * 0.7, 131 + n)
+      const lane = lanes.at(vec2(x + 1024, n))
+      const up = (y - (H * (0.76 + 0.07 * n) + lane.r)) / lane.g
+      const ray = lane.b
 
       return up > 0 && up < 1 ? floor((1 - up) * smoothstep(0, 0.12, up) * ray * 7 + 0.5) / 7 : 0
     }
@@ -565,7 +591,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
     const u = (l - hx) / wide
     const v = (y - hy) / wide
     const f = max(0, 1 - u * u - v * v)
-    c = vec3(c + vec3(1, 0.55, 0.22) * (floor(f * f * 6 + 0.4) * mix(0.05, 0.024, room.light) * (0.75 + 0.35 * line(time * 2 + s * 9, 151))))
+    c = vec3(c + vec3(1, 0.55, 0.22) * (floor(f * f * 6 + 0.4) * mix(0.05, 0.024, room.light) * (0.75 + 0.35 * beat(s).r)))
   }
 
   if (l < 40 && l > -230 && pic.a > 0.5) {
@@ -586,7 +612,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
       const fy = floor(n < 2 ? H * 0.765 : lower(-104, H) - 24)
       const u = l - fx
       const v = y - fy
-      const tall = 8 + 4 * line(time * 7 + n * 5, 160)
+      const tall = 8 + 4 * beat(n).g
       const lean = sin(time * 6 + n + v * 0.4) * v * 0.12
       const w = 3.3 * (1 - v / tall)
 
@@ -662,6 +688,6 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(min(c, vec3(1)), 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
-export default shader({ fps: 60, passes: [art, haze, live, show] })
+export default shader({ fps: 60, passes: [art, haze, lanes, pulse, live, show] })

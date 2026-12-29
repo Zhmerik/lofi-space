@@ -55,6 +55,17 @@ const noise = (x: number, y: number, s: number): number => {
 const fbm = (x: number, y: number, s: number): number =>
   noise(x, y, s) * 0.5 + noise(x * 2, y * 2, s + 1) * 0.27 + noise(x * 4, y * 4, s + 2) * 0.15 + noise(x * 8, y * 8, s + 3) * 0.08
 
+// Те саме для рядка: коли y ціле, двовимірний шум зводиться до двох точок.
+const noise1 = (x: number, y: number, s: number): number => {
+  const i = floor(x)
+  const f = x - i
+
+  return mix(hash(i, y, s), hash(i + 1, y, s), f * f * (3 - 2 * f))
+}
+
+const fbm1 = (x: number, y: number, s: number): number =>
+  noise1(x, y, s) * 0.5 + noise1(x * 2, y * 2, s + 1) * 0.27 + noise1(x * 4, y * 4, s + 2) * 0.15 + noise1(x * 8, y * 8, s + 3) * 0.08
+
 // Мод повідомляє ширину чату й поле збоку: сцена стає там, де справді стоять повідомлення.
 const room = values({ pane: [0, 3072], gutter: [0, 1024], light: [0, 1], warm: [0, 1] })
 
@@ -75,14 +86,8 @@ const column = (W: number) => {
 }
 
 // Візерунок 4 на 4 для плавних переходів між сусідніми кольорами.
-const dither = (x: number, y: number): number => {
-  const a = mod(x, 2) + mod(y, 2) * 2
-  const b = mod(floor(x / 2), 2) + mod(floor(y / 2), 2) * 2
-  const p = a < 0.5 ? 0 : a < 1.5 ? 2 : a < 2.5 ? 3 : 1
-  const q = b < 0.5 ? 0 : b < 1.5 ? 2 : b < 2.5 ? 3 : 1
-
-  return (p * 4 + q + 0.5) / 16
-}
+const WEAVE = table([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])
+const dither = (x: number, y: number): number => (WEAVE.at(mod(x, 4) + mod(y, 4) * 4) + 0.5) / 16
 
 // Крони складено з куль різного розміру; відповідь — освітлення, або -9, де листя немає.
 const crown = (x: number, y: number, far: number, H: number, big: number): number => {
@@ -240,11 +245,11 @@ const house = (u: number, v: number): number => {
   }
 
   // стовбур
-  const half = 15 + 3.5 * noise(v / 16, 1, 806) + 15 * smoothstep(-70, -150, v)
+  const half = 15 + 3.5 * noise1(v / 16, 1, 806) + 15 * smoothstep(-70, -150, v)
 
   if (v < 0 && abs(u) < half) {
     const k = u / half
-    const bark = noise((u + 5 * noise(v / 19, 2, 807)) / 3.2, v / 21, 808)
+    const bark = noise((u + 5 * noise1(v / 19, 2, 807)) / 3.2, v / 21, 808)
 
     return bark > 0.7 && k < 0.2 ? 5 : 46 + clamp(floor(2.7 - k * 1.7 + (bark - 0.5) * 4.6), 0, 4)
   }
@@ -270,7 +275,7 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   let kind = 0
 
   // далекі гори й ліс над краєм
-  const peak = lip + 8 + 50 * smoothstep(46, 0, abs(x + 28)) + 34 * smoothstep(50, 0, abs(x - 34)) + (fbm(x / 16, 2, 50) - 0.5) * 22
+  const peak = lip + 8 + 50 * smoothstep(46, 0, abs(x + 28)) + 34 * smoothstep(50, 0, abs(x - 34)) + (fbm1(x / 16, 2, 50) - 0.5) * 22
 
   if (y > lip - 4 && y < peak) {
     c = col(fbm(x / 14 + y / 30, y / 26, 52) + di * 0.2 > 0.52 ? 45 : 44)
@@ -358,11 +363,18 @@ const haze = buffer({ scale: 0.075, filter: 'linear' }, p => {
     fbm((x - time * 3.2) / 80, (y + x * 0.16) / 11, 110),
     fbm((x + time * 5) / 46, (y - time * 15) / 30, 160),
     fbm((x - time * 6) / 24, (y - time * 22) / 17, 165),
-    noise(slant / 34 + time * 0.05, 0, 180) * noise(slant / 13, 0, 181),
+    noise1(slant / 34 + time * 0.05, 0, 180) * noise1(slant / 13, 0, 181),
   )
 })
 
 const LAMPS = table([[-54, 53], [-80, 40], [-108, 31], [-131, 29], [54, 53], [78, 44]])
+
+// Нерівні краї струменів залежать лише від рядка.
+const rungs = buffer({ size: [2048, 1], once: true, float: 32, filter: 'nearest' }, p => vec4(line(p.cell.x / 13, 120), line(p.cell.x / 13, 121), line(p.cell.x / 60, 130), 0))
+
+// Спільне для всього кадру: мерехтіння вогнів рахується раз, а не для кожної клітинки.
+const pulse = buffer({ size: [6, 1], float: 32, filter: 'nearest' }, p => vec4(line(time * 1.1 + p.cell.x * 4, 831), line(time * 1.6, 830), 0, 0))
+const beat = (n: number): vec4 => pulse.at(vec2(n, 0))
 
 const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const W = live.size.x
@@ -402,13 +414,14 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   }
 
   // вода падає
-  const edge = HALF + 7 + (line(y / 13, x < 0 ? 120 : 121) - 0.5) * 9
+  const rung = rungs.at(vec2(y, 0))
+  const edge = HALF + 7 + ((x < 0 ? rung.r : rung.g) - 0.5) * 9
   const isGap = gapAt(x, y, H) > 0.5
   const isFall = pic.a < 0.7 && abs(x) < edge && y < lip + 1 && y > foot - 12 && !isGap
 
   if (isFall) {
     const lane = floor(x / 2)
-    const wide = floor(x / 7 + line(y / 60, 130) * 0.6)
+    const wide = floor(x / 7 + rung.b * 0.6)
     const h = hash(lane, 1, 131)
     const body = 0.6 * line(x / 21 + y / 900, 132) + 0.4 * line(x / 9, 133)
     const a = line((y + time * (105 + 60 * h)) / (38 + 34 * hash(lane, 2, 131)), 200 + lane)
@@ -520,7 +533,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
       const f = max(0, 1 - a * a - b * b)
       c = vec3(c + vec3(1, 0.62, 0.24) * (floor(f * f * 6 + 0.4) * mix(0.048, 0.026, room.light) * power))
     }
-    const fire = 0.8 + 0.3 * line(time * 1.6, 830)
+    const fire = 0.8 + 0.3 * beat(0).g
     glow(-24, 25, 46, fire)
     glow(-4, 62, 26, fire)
 
@@ -539,7 +552,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
       if (abs(a) < 3 && b >= -5 && b < 3) {
         c = b > 1 || b < -4 ? col(46) : abs(a) < 2 && b > -4 && b < 0 ? col(56) : col(57)
       }
-      glow(q.x, q.y - 1, 17, 0.85 + 0.35 * line(time * 1.1 + n * 4, 831))
+      glow(q.x, q.y - 1, 17, 0.85 + 0.35 * beat(n).r)
     }
 
     // димок
@@ -620,6 +633,6 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(min(c, vec3(1)), 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
-export default shader({ fps: 60, passes: [art, haze, live, show] })
+export default shader({ fps: 60, passes: [art, haze, rungs, pulse, live, show] })

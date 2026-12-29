@@ -1,5 +1,6 @@
 import {
-  abs, buffer, clamp, composer, cos, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time, unsigned, values, vec2, vec3, vec4,
+  abs, buffer, clamp, composer, cos, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time,
+  unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 
 // Опівніч: маяк над холодним морем і полярне сяйво; y росте вгору.
@@ -53,21 +54,26 @@ const noise = (x: number, y: number, s: number): number => {
 const fbm = (x: number, y: number, s: number): number =>
   noise(x, y, s) * 0.5 + noise(x * 2, y * 2, s + 1) * 0.27 + noise(x * 4, y * 4, s + 2) * 0.15 + noise(x * 8, y * 8, s + 3) * 0.08
 
-// Візерунок 4 на 4 для плавних переходів між сусідніми кольорами.
-const dither = (x: number, y: number): number => {
-  const a = mod(x, 2) + mod(y, 2) * 2
-  const b = mod(floor(x / 2), 2) + mod(floor(y / 2), 2) * 2
-  const p = a < 0.5 ? 0 : a < 1.5 ? 2 : a < 2.5 ? 3 : 1
-  const q = b < 0.5 ? 0 : b < 1.5 ? 2 : b < 2.5 ? 3 : 1
+// Те саме для рядка: коли y ціле, двовимірний шум зводиться до двох точок.
+const noise1 = (x: number, y: number, s: number): number => {
+  const i = floor(x)
+  const f = x - i
 
-  return (p * 4 + q + 0.5) / 16
+  return mix(hash(i, y, s), hash(i + 1, y, s), f * f * (3 - 2 * f))
 }
+
+const fbm1 = (x: number, y: number, s: number): number =>
+  noise1(x, y, s) * 0.5 + noise1(x * 2, y * 2, s + 1) * 0.27 + noise1(x * 4, y * 4, s + 2) * 0.15 + noise1(x * 8, y * 8, s + 3) * 0.08
+
+// Візерунок 4 на 4 для плавних переходів між сусідніми кольорами.
+const WEAVE = table([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])
+const dither = (x: number, y: number): number => (WEAVE.at(mod(x, 4) + mod(y, 4) * 4) + 0.5) / 16
 
 // Гора: 0–3 тіло, 4–5 сніг, -9 повз.
 const mount = (x: number, y: number, px: number, py: number, wide: number, calm: number, s: number): number => {
   const side = x < px ? -1 : 1
   const t = (x - px) * side
-  const top = py - t * wide + (fbm(x / 34, 4, s) - 0.5) * 52 + (hash(floor(x / 3), 1, s) - 0.5) * 5
+  const top = py - t * wide + (fbm1(x / 34, 4, s) - 0.5) * 52 + (hash(floor(x / 3), 1, s) - 0.5) * 5
 
   if (y > top) {
     return -9
@@ -188,7 +194,7 @@ const haze = buffer({ scale: 0.075, filter: 'linear' }, p => {
 })
 
 const cape = (l: number, H: number): number =>
-  floor(H * (0.42 - 0.5 * smoothstep(-52, 66, l)) + (noise(l / 24, 5, 640) - 0.5) * 12 + (noise(l / 6, 6, 641) - 0.5) * 4)
+  floor(H * (0.42 - 0.5 * smoothstep(-52, 66, l)) + (noise1(l / 24, 5, 640) - 0.5) * 12 + (noise1(l / 6, 6, 641) - 0.5) * 4)
 
 // Маяк: u від осі, v від землі. Відповідь — номер кольору або -1.
 const light = (u: number, v: number): number => {
@@ -238,7 +244,7 @@ const lodge = (u: number, v: number): number => {
   }
 
   if (abs(u) < 40 && v > 21 && v < roof) {
-    return v > roof - 2 ? 12 + 1 : v > roof - 5 + 3 * noise(u / 4, 2, 75) ? 12 : 37 + clamp(floor(1.4 + (hash(floor((u + mod(floor(v / 4), 2) * 3) / 6), floor(v / 4), 76) - 0.5) * 2), 0, 2)
+    return v > roof - 2 ? 12 + 1 : v > roof - 5 + 3 * noise1(u / 4, 2, 75) ? 12 : 37 + clamp(floor(1.4 + (hash(floor((u + mod(floor(v / 4), 2) * 3) / 6), floor(v / 4), 76) - 0.5) * 2), 0, 2)
   }
 
   if (abs(u) < 34 && v >= 0 && v < 22) {
@@ -398,7 +404,7 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
 
   if (l < 76 && y < top) {
     const v = cliffs(x, y, 570, 0.2 + 0.9 * smoothstep(-40, -210, l))
-    const isCap = top - y < 3 + 5 * noise(x / 7, 2, 91)
+    const isCap = top - y < 3 + 5 * noise1(x / 7, 2, 91)
     paint(isCap ? 12 + (top - y < 2 ? 1 : 0) : v > 8 ? 12 : 6 + v, 0.6)
 
     // сходи до води
@@ -425,6 +431,14 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   return vec4(c, kind)
 })
 
+// Однакове для всього стовпчика рахується раз на стовпчик.
+const lanes = buffer({ size: [2048, 3], float: 32, filter: 'nearest' }, p => {
+  const x = p.cell.x - 1024
+  const n = p.cell.y
+
+  return vec4(24 * sin(x / 74 + time * 0.14 + n * 2.1) + 9 * sin(x / 27 - time * 0.21 + n), 78 + 58 * line(x / 11 + time * 0.45 + n * 9, 128 + n), 0.45 + 0.55 * line(x / 4.5 - time * 0.6, 131 + n), 0)
+})
+
 const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const W = live.size.x
   const H = live.size.y
@@ -434,6 +448,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const x = floor(p.cell.x - mix(edges.x + HALF, edges.y - HALF, k))
   const l = x + HALF
   const r = x - HALF
+  const speck = hash(x, y, 222)
   const fetch = (ax: number, ay: number) => art.at(vec2(ax + floor(art.size.x / 2), ay))
   const air = haze.sample(p.uv)
   const sea = floor(H * 0.3)
@@ -444,9 +459,9 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
 
   // полярне сяйво: три завіси
   const veil = (n: number, ay: number) => {
-    const foot = H * (0.6 + 0.1 * n) + 24 * sin(x / 74 + time * 0.14 + n * 2.1) + 9 * sin(x / 27 - time * 0.21 + n)
-    const up = (ay - foot) / (78 + 58 * line(x / 11 + time * 0.45 + n * 9, 128 + n))
-    const ray = 0.45 + 0.55 * line(x / 4.5 - time * 0.6, 131 + n)
+    const lane = lanes.at(vec2(x + 1024, n))
+    const up = (ay - (H * (0.6 + 0.1 * n) + lane.r)) / lane.g
+    const ray = lane.b
 
     return up > 0 && up < 1 ? (1 - up) * smoothstep(0, 0.1, up) * ray : 0
   }
@@ -454,7 +469,8 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   if (pic.a < 0.25 || isSea) {
     const ay = isSea ? sea + depth * 2.1 + 5 * sin(depth * 0.9 - time) : y
     const back = isSea ? 0.5 : pic.a < 0.1 ? 1 : 0.16
-    const step = (v: number) => floor(v * 7 + hash(x, y, 133) * 0.6) / 7
+    const grain = hash(x, y, 133)
+    const step = (v: number) => floor(v * 7 + grain * 0.6) / 7
     c = vec3(c + vec3(0.12, 0.8, 0.52) * (step(veil(0, ay)) * 0.72 * back) + vec3(0.12, 0.56, 0.74) * (step(veil(1, ay)) * 0.56 * back) + vec3(0.56, 0.26, 0.8) * (step(veil(2, ay)) * 0.52 * back))
   }
 
@@ -498,7 +514,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
 
   const glow = (dx: number, dy: number, reach: number, tint: vec3, power: number) => {
     const f = max(0, 1 - length(vec2(dx, dy)) / reach)
-    c = vec3(c + tint * (floor(f * f * 7 + hash(x, y, 222) * 0.5) * 0.14 * power))
+    c = vec3(c + tint * (floor(f * f * 7 + speck * 0.5) * 0.14 * power))
   }
 
   // вітрильник гойдається на якорі
@@ -605,6 +621,6 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(min(c, vec3(1)), 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
-export default shader({ fps: 60, passes: [art, haze, live, show] })
+export default shader({ fps: 60, passes: [art, haze, lanes, live, show] })

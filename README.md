@@ -106,7 +106,7 @@ claude plugin test .
 
 ## License
 
-[MIT](LICENSE): you are free to use, change, and share the plugin as long as you keep the license text. The exceptions are `hooks/make-colors.js` and `hooks/make-colors.d.ts`: these are Claude Code helper files that are copied into mods unchanged.
+[MIT](LICENSE): you are free to use, change, and share the plugin as long as you keep the license text.
 
 ---
 

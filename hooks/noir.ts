@@ -1,5 +1,6 @@
 import {
-  abs, buffer, clamp, composer, floor, fract, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time, unsigned, values, vec2, vec3, vec4,
+  abs, buffer, clamp, composer, first, floor, fract, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time,
+  unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 
 // Дощовий нуар: вулиця нічного міста за чатом; y росте вгору.
@@ -52,14 +53,8 @@ const fbm = (x: number, y: number, s: number): number =>
   noise(x, y, s) * 0.5 + noise(x * 2, y * 2, s + 1) * 0.27 + noise(x * 4, y * 4, s + 2) * 0.15 + noise(x * 8, y * 8, s + 3) * 0.08
 
 // Візерунок 4 на 4 для плавних переходів між сусідніми кольорами.
-const dither = (x: number, y: number): number => {
-  const a = mod(x, 2) + mod(y, 2) * 2
-  const b = mod(floor(x / 2), 2) + mod(floor(y / 2), 2) * 2
-  const p = a < 0.5 ? 0 : a < 1.5 ? 2 : a < 2.5 ? 3 : 1
-  const q = b < 0.5 ? 0 : b < 1.5 ? 2 : b < 2.5 ? 3 : 1
-
-  return (p * 4 + q + 0.5) / 16
-}
+const WEAVE = table([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])
+const dither = (x: number, y: number): number => (WEAVE.at(mod(x, 4) + mod(y, 4) * 4) + 0.5) / 16
 
 // Мод повідомляє ширину чату й поле збоку: сцена стає там, де справді стоять повідомлення.
 const room = values({ pane: [0, 3072], gutter: [0, 1024] })
@@ -350,6 +345,10 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   return vec4(c, kind)
 })
 
+// Спільне для всього кадру: мерехтіння вогнів рахується раз, а не для кожної клітинки.
+const pulse = buffer({ size: [1, 1], float: 32, filter: 'nearest' }, p => vec4(line(time * 0.9, 220), 0, 0, 0))
+const beat = (n: number): vec4 => pulse.at(vec2(n, 0))
+
 const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const W = live.size.x
   const H = live.size.y
@@ -405,7 +404,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
 
   // неон: одна літера часом пригасає
   const hum = 0.9 + 0.1 * sin(time * 3)
-  const tired = 0.45 + 0.55 * smoothstep(0.3, 0.42, line(time * 0.9, 220))
+  const tired = 0.45 + 0.55 * smoothstep(0.3, 0.42, beat(0).r)
 
   if (pic.a > 0.75) {
     const isTired = pic.a > 0.85 && y < H * 0.86 - 104 && y > H * 0.86 - 129
@@ -508,6 +507,6 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(min(c, vec3(1)), 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
-export default shader({ fps: 60, passes: [art, haze, live, show] })
+export default shader({ fps: 60, passes: [art, haze, pulse, live, show] })

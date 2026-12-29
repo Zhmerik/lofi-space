@@ -1,14 +1,14 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { isOurs, LOOKS, problems, SCENE } from '../hooks/looks'
+import { isOurs, LOOKS, SCENE } from '../hooks/looks'
 import { bigTime } from '../hooks/clock'
 import { heatOf, plural, spanText, streakOf, workedSince } from '../hooks/journal'
 import { gather, groupOf, placed, toggled } from '../hooks/notes'
 import { gauges, placeOf, slipRows, TALL, tokenCode, tookText } from '../hooks/readings'
 import type { Known } from '../hooks/readings'
 import { SKINS } from '../hooks/skins'
-import { STILLS } from '../hooks/stills'
+import { NIGHTS, STILLS } from '../hooks/stills'
 import { lightAt } from '../hooks/sun'
 import { THUMBS } from '../hooks/thumbs'
 import { WORDS } from '../hooks/words'
@@ -461,7 +461,6 @@ test('every look is accepted, and the live picture is drawn for each', async ($,
     expect(JSON.stringify(await drawn.drawn()).includes(`${scene}.ts`)).toBe(true)
     await drawn.unmount()
   }
-  expect(problems.filter(line => line.includes("Desktop won't paint"))).toEqual([])
   await ui.unmount()
 })
 
@@ -655,6 +654,32 @@ test('both languages say everything', () => {
   expect([...said(WORDS.uk), ...said(WORDS.en)].filter(one => one.trim() === '')).toEqual([])
 })
 
+test('the scene changes before anything is written, and the last of two quick choices stays', async ($, on) => {
+  mock.clock(on)
+  // Скільки тем уже поставлено на мить кожного запису.
+  const seen: number[] = []
+  let calls: string[] = []
+  const held = new Proxy<Record<string, unknown>>({ look: 'castle' }, {
+    set: (all, key, value) => {
+      if (key === 'look') {
+        seen.push(calls.length)
+      }
+
+      return Reflect.set(all, key, value)
+    },
+  })
+  calls = engine(on, held)
+  await $.session.start(START)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-look' })
+  const before = calls.length
+  await ui.press({ key: 'look-train' })
+  expect(seen[0]).toBe(before + 1)
+  await Promise.all([ui.press({ key: 'look-deep' }), ui.press({ key: 'look-noir' })])
+  expect(held['look']).toBe('noir')
+  await ui.unmount()
+})
+
 test('a scene of another plugin is left to that plugin', async ($, on) => {
   mock.clock(on)
   engine(on, { look: 'castle' })
@@ -701,4 +726,39 @@ test('a change in another chat is not lost: language stays when this chat change
   await ui.press({ key: 'hours-4' })
   expect(held['settings']).toEqual({ hidden: [], hours: 4, isRestTold: true, volume: 3, language: 'en' })
   await ui.unmount()
+})
+
+test('the background is asked for before notes, tasks and prompts are read', async ($, on) => {
+  mock.clock(on)
+  const order: string[] = []
+  const held = new Proxy<Record<string, unknown>>({}, {
+    get: (_, key) => {
+      order.push(String(key))
+
+      return undefined
+    },
+  })
+  const heard: string[] = []
+  Object.defineProperty(heard, 'push', { value: () => order.push('THEME') })
+  engine(on, held, true, true, heard)
+  await $.session.start(START)
+  const theme = order.indexOf('THEME')
+  expect(theme >= 0).toBe(true)
+
+  for (const key of ['prompts', 'links', 'modes']) {
+    expect(order.lastIndexOf(key) > theme).toBe(true)
+  }
+})
+
+test('every ready picture fits the size an app takes, and the night has its own', async ($, on) => {
+  mock.clock(on)
+  engine(on, { daytime: 'night', look: 'castle' })
+  await $.session.start(START)
+
+  for (const source of [...Object.values(STILLS), ...Object.values(NIGHTS)]) {
+    expect(source.length < 131_072).toBe(true)
+  }
+  const drawn = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 'castle', props: { scene: `${SCENE}castle`, plugin: 'lofi-space', glass: false } } as never)
+  expect(JSON.stringify(await drawn.drawn()).includes(JSON.stringify(NIGHTS.castle).slice(1, -1))).toBe(true)
+  await drawn.unmount()
 })

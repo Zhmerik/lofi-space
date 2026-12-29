@@ -1,5 +1,6 @@
 import {
-  abs, buffer, clamp, composer, cos, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time, unsigned, values, vec2, vec3, vec4,
+  abs, buffer, clamp, composer, cos, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time,
+  unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 
 // Безсмертне місто: золоті хмарочоси ар-деко над туманом; y росте вгору.
@@ -49,14 +50,8 @@ const fbm = (x: number, y: number, s: number): number =>
   noise(x, y, s) * 0.5 + noise(x * 2, y * 2, s + 1) * 0.27 + noise(x * 4, y * 4, s + 2) * 0.15 + noise(x * 8, y * 8, s + 3) * 0.08
 
 // Візерунок 4 на 4 для плавних переходів між сусідніми кольорами.
-const dither = (x: number, y: number): number => {
-  const a = mod(x, 2) + mod(y, 2) * 2
-  const b = mod(floor(x / 2), 2) + mod(floor(y / 2), 2) * 2
-  const p = a < 0.5 ? 0 : a < 1.5 ? 2 : a < 2.5 ? 3 : 1
-  const q = b < 0.5 ? 0 : b < 1.5 ? 2 : b < 2.5 ? 3 : 1
-
-  return (p * 4 + q + 0.5) / 16
-}
+const WEAVE = table([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])
+const dither = (x: number, y: number): number => (WEAVE.at(mod(x, 4) + mod(y, 4) * 4) + 0.5) / 16
 
 // Мод повідомляє ширину чату й поле збоку: сцена стає там, де справді стоять повідомлення.
 const room = values({ pane: [0, 3072], gutter: [0, 1024] })
@@ -281,6 +276,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const x = floor(p.cell.x - mix(edges.x + HALF, edges.y - HALF, k))
   const l = x + HALF
   const r = x - HALF
+  const speck = hash(x, y, 222)
   const fetch = (ax: number, ay: number) => art.at(vec2(ax + floor(art.size.x / 2), ay))
   const air = haze.sample(p.uv)
   const pic = fetch(x, y)
@@ -372,7 +368,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   // теплі відблиски
   const glow = (dx: number, dy: number, reach: number, tint: vec3, power: number) => {
     const f = max(0, 1 - length(vec2(dx, dy)) / reach)
-    c = vec3(c + tint * (floor(f * f * 7 + hash(x, y, 222) * 0.5) * 0.14 * power))
+    c = vec3(c + tint * (floor(f * f * 7 + speck * 0.5) * 0.14 * power))
   }
 
   if (abs(ku) < 80 && abs(kv) < 80 && length(vec2(ku, kv)) > 27) {
@@ -420,6 +416,6 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(min(c, vec3(1)), 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
 export default shader({ fps: 60, passes: [art, haze, live, show] })

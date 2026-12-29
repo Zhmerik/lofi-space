@@ -1,5 +1,6 @@
 import {
-  abs, buffer, clamp, composer, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, sqrt, table, time, unsigned, values, vec2, vec3, vec4,
+  abs, buffer, clamp, composer, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, sqrt, table, time,
+  unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 
 // Підводна станція: відсік із великим ілюмінатором, а за ним глибина; y росте вгору.
@@ -46,14 +47,16 @@ const noise = (x: number, y: number, s: number): number => {
 const fbm = (x: number, y: number, s: number): number =>
   noise(x, y, s) * 0.5 + noise(x * 2, y * 2, s + 1) * 0.27 + noise(x * 4, y * 4, s + 2) * 0.15 + noise(x * 8, y * 8, s + 3) * 0.08
 
-const dither = (x: number, y: number): number => {
-  const a = mod(x, 2) + mod(y, 2) * 2
-  const b = mod(floor(x / 2), 2) + mod(floor(y / 2), 2) * 2
-  const p = a < 0.5 ? 0 : a < 1.5 ? 2 : a < 2.5 ? 3 : 1
-  const q = b < 0.5 ? 0 : b < 1.5 ? 2 : b < 2.5 ? 3 : 1
+// Те саме для рядка: коли y ціле, двовимірний шум зводиться до двох точок.
+const noise1 = (x: number, y: number, s: number): number => {
+  const i = floor(x)
+  const f = x - i
 
-  return (p * 4 + q + 0.5) / 16
+  return mix(hash(i, y, s), hash(i + 1, y, s), f * f * (3 - 2 * f))
 }
+
+const WEAVE = table([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])
+const dither = (x: number, y: number): number => (WEAVE.at(mod(x, 4) + mod(y, 4) * 4) + 0.5) / 16
 
 // Мод повідомляє ширину чату й поле збоку: сцена стає там, де справді стоять повідомлення.
 const room = values({ pane: [0, 3072], gutter: [0, 1024] })
@@ -105,7 +108,7 @@ const whale = (u: number, v: number): number => {
   if (abs(v - mouth) < 0.9 && u > 52) {
     return 30
   }
-  const belly = -low * 0.18 - 5 + (noise(u / 13, 3, 61) - 0.5) * 6
+  const belly = -low * 0.18 - 5 + (noise1(u / 13, 3, 61) - 0.5) * 6
 
   if (v < belly) {
     return u > -20 && mod(v + u * 0.04, 4) < 1.2 ? 33 : 34
@@ -121,7 +124,7 @@ const KELP = [[0.36, 22], [0.40, 20], [0.29, 15], [0.32, 14], [0.39, 15], [0.45,
 const JELLY = [[0.54, 0.13, 0.69, 0.9], [0.82, 0.73, 0.14, 0.36], [0.06, 0.81, 0.14, 0.1], [0.65, 0.96, 0.59, 1.0], [0.02, 0.33, 0.8, 0.47], [0.51, 0.67, 0.99, 0.56], [0.61, 0.43, 0.67, 0.44]] as const
 
 const bed = (l: number, H: number): number =>
-  floor(H * 0.255 + 34 * smoothstep(-40, -260, l) + 40 * smoothstep(410, 640, l) + (noise(l / 48, 1, 71) - 0.5) * 18 + (noise(l / 13, 2, 72) - 0.5) * 5)
+  floor(H * 0.255 + 34 * smoothstep(-40, -260, l) + 40 * smoothstep(410, 640, l) + (noise1(l / 48, 1, 71) - 0.5) * 18 + (noise1(l / 13, 2, 72) - 0.5) * 5)
 
 // Купол станції: u від осі, v від дна.
 const dome = (u: number, v: number, wide: number, s: number): number => {
@@ -153,7 +156,7 @@ const coral = (u: number, v: number, tall: number, s: number): number => {
   }
   const t = v / tall
   const many = t < 0.32 ? 1 : t < 0.62 ? 2 : 4
-  const lean = (noise(v / 7, 1, s) - 0.5) * 5
+  const lean = (noise1(v / 7, 1, s) - 0.5) * 5
   const spread = t * tall * 0.62
   const q = (u + lean + spread) / max(1, spread * 2) * many
   const mid = (abs(q - floor(q) - 0.5)) * spread * 2 / many
@@ -229,8 +232,8 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
 
   // ---------- за склом ----------
   // далекі схили й колони затопленого міста
-  const far = H * 0.34 + 60 * noise(x / 120, 1, 31) + 26 * noise(x / 40, 2, 31) + 6 * noise(x / 8, 3, 31)
-  const nearer = H * 0.27 + 56 * noise(x / 90, 4, 32) + 18 * noise(x / 27, 5, 32) + 6 * noise(x / 6, 6, 32)
+  const far = H * 0.34 + 60 * noise1(x / 120, 1, 31) + 26 * noise1(x / 40, 2, 31) + 6 * noise1(x / 8, 3, 31)
+  const nearer = H * 0.27 + 56 * noise1(x / 90, 4, 32) + 18 * noise1(x / 27, 5, 32) + 6 * noise1(x / 6, 6, 32)
 
   if (y < far) {
     paint(39, 0.2)
@@ -705,6 +708,6 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(min(c, vec3(1)), 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
 export default shader({ fps: 60, passes: [art, haze, live, show] })

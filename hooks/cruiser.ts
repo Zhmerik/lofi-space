@@ -1,35 +1,7 @@
 import {
-  abs,
-  atan,
-  buffer,
-  clamp,
-  composer,
-  cos,
-  dt,
-  floor,
-  int,
-  length,
-  max,
-  min,
-  mix,
-  mod,
-  picture,
-  shader,
-  signed,
-  sin,
-  size,
-  smoothstep,
-  sqrt,
-  still,
-  table,
-  time,
-  unsigned,
-  values,
-  vec2,
-  vec3,
-  vec4,
+  type Buffer, abs, atan, buffer, clamp, composer, cos, dt, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size,
+  smoothstep, sqrt, still, table, time, unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
-import type { Buffer } from 'claude-code/shader'
 
 // Бортовий комп'ютер зорельота: кремова емаль, помаранчеві ніші, хром. Посередині з принтера звисає паперовий журнал.
 // art: нерухома частина, рахується один раз; words: написи обома мовами; spin: стрілки й отримані числа;
@@ -74,14 +46,8 @@ const noise = (x: number, y: number, s: number): number => {
   return mix(mix(hash(i, j, s), hash(i + 1, j, s), u), mix(hash(i, j + 1, s), hash(i + 1, j + 1, s), u), g * g * (3 - 2 * g))
 }
 
-const dither = (x: number, y: number): number => {
-  const a = mod(x, 2) + mod(y, 2) * 2
-  const b = mod(floor(x / 2), 2) + mod(floor(y / 2), 2) * 2
-  const p = a < 0.5 ? 0 : a < 1.5 ? 2 : a < 2.5 ? 3 : 1
-  const q = b < 0.5 ? 0 : b < 1.5 ? 2 : b < 2.5 ? 3 : 1
-
-  return (p * 4 + q + 0.5) / 16
-}
+const WEAVE = table([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])
+const dither = (x: number, y: number): number => (WEAVE.at(mod(x, 4) + mod(y, 4) * 4) + 0.5) / 16
 
 // Мод шле вісім чисел, у кожному запаковано кілька показань. Наймолодші розряди a, e, h, g, f разом кажуть, де стоїть чат:
 // вони найменші, тож після зсуву вікна заспокоюються найшвидше.
@@ -1052,6 +1018,6 @@ const live: Buffer = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(c, 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
 export default shader({ fps: 60, passes: [paints, art, words, spin, live, show] })

@@ -1,5 +1,6 @@
 import {
-  abs, buffer, clamp, composer, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time, unsigned, values, vec2, vec3, vec4,
+  abs, buffer, clamp, composer, floor, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time, unsigned,
+  values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 
 // Нічний потяг: купе з великим вікном, за яким пливе ніч; y росте вгору.
@@ -73,14 +74,8 @@ const patch = (x: number, y: number, n: number, s: number): number => {
   return mix(mix(hash(a, j, s), hash(b, j, s), u), mix(hash(a, j + 1, s), hash(b, j + 1, s), u), g * g * (3 - 2 * g))
 }
 
-const dither = (x: number, y: number): number => {
-  const a = mod(x, 2) + mod(y, 2) * 2
-  const b = mod(floor(x / 2), 2) + mod(floor(y / 2), 2) * 2
-  const p = a < 0.5 ? 0 : a < 1.5 ? 2 : a < 2.5 ? 3 : 1
-  const q = b < 0.5 ? 0 : b < 1.5 ? 2 : b < 2.5 ? 3 : 1
-
-  return (p * 4 + q + 0.5) / 16
-}
+const WEAVE = table([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])
+const dither = (x: number, y: number): number => (WEAVE.at(mod(x, 4) + mod(y, 4) * 4) + 0.5) / 16
 
 // Мод повідомляє ширину чату й поле збоку: сцена стає там, де справді стоять повідомлення.
 const room = values({ pane: [0, 3072], gutter: [0, 1024] })
@@ -535,6 +530,23 @@ const haze = buffer({ scale: 0.075, filter: 'linear' }, p => {
   )
 })
 
+// Узбіччя, змазане швидкістю: чотири сусідні точки складено раз і назавжди.
+const verge = buffer({ size: [2048, 160], once: true, float: 16, filter: 'nearest' }, p => {
+  let sum = 0
+  let tint = vec3(0)
+
+  for (let n = 0; n < 4; n++) {
+    const s = land.at(vec2(mod(p.cell.x + n * 3, LONG), 460 + p.cell.y))
+
+    if (s.a > 0.5) {
+      sum += 0.25
+      tint = vec3(tint + s.rgb * 0.25)
+    }
+  }
+
+  return vec4(tint, sum)
+})
+
 const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const W = live.size.x
   const H = live.size.y
@@ -651,18 +663,8 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const vy = y - floor(H * 0.13) - jolt
 
   if (vy >= 0 && vy < 160) {
-    let sum = 0
-    let tint = vec3(0)
-
-    for (let n = 0; n < 4; n++) {
-      const s = land.at(vec2(mod(floor(x + time * 230 + n * 3), LONG), 460 + vy))
-
-      if (s.a > 0.5) {
-        sum += 0.25
-        tint = vec3(tint + s.rgb * 0.25)
-      }
-    }
-    c = vec3(vec3(c * (1 - sum)) + tint)
+    const edge = verge.at(vec2(mod(floor(x + time * 230), LONG), vy))
+    c = vec3(vec3(c * (1 - edge.a)) + edge.rgb)
   }
 
   // дроти то провисають, то злітають до стовпа
@@ -720,6 +722,6 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(min(c, vec3(1)), 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
-export default shader({ fps: 60, passes: [art, land, haze, live, show] })
+export default shader({ fps: 60, passes: [art, land, haze, verge, live, show] })

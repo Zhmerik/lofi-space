@@ -1,33 +1,7 @@
 import type { ThemeSetArgs } from 'claude-code'
 
 import type { Language, LookName } from '../types'
-import { makeColors } from './make-colors.js'
-
-type Anchors = [s0: string, s1: string, s2: string, s3: string, text: string, second: string, muted: string]
-type Roles = { accent: string; danger: string; success: string; warning: string; pro: string }
-
-export const problems: string[] = []
-
-const gray = ([s0, s1, s2, s3, text, second, muted]: Anchors) => ({
-  gray: { anchors: {
-    'surface-0': s0, 'surface-1': s1, 'surface-2': s2, 'surface-3': s3,
-    'text-primary': text, 'text-secondary': second, 'text-muted': muted,
-  } },
-})
-
-const palette = (label: string, roles: Roles, modes: { light?: Anchors; dark?: Anchors }) => {
-  const only = modes.light === undefined ? 'dark' : modes.dark === undefined ? 'light' : undefined
-  const made = makeColors({
-    label,
-    roles,
-    ...(modes.light && { light: gray(modes.light) }),
-    ...(modes.dark && { dark: gray(modes.dark) }),
-    ...(only && { only }),
-  })
-  problems.push(...made.problems.map(line => `${label}: ${line}`))
-
-  return made.theme
-}
+import { COLORS } from './colors'
 
 // Власний початок назви сцени: інший плагін з темою її не впізнає й не намалює замість неї свою.
 export const SCENE = 'lofi-space-'
@@ -48,8 +22,7 @@ export const LOOKS: Look[] = [
   {
     name: 'waterfall', icon: '🌊', label: { uk: 'Водоспад', en: 'Waterfall' },
     theme: {
-      colors: palette('Водоспад', { accent: '#2a8f9e', danger: '#d0584e', success: '#4f9a5a', warning: '#c9963c', pro: '#9a78c8' },
-        { dark: ['#0b202b', '#102a37', '#163544', '#1c4050', '#eaf7f6', '#c6dfe0', '#a3c3c8'] }),
+      colors: COLORS.waterfall,
       backdrop: { scene: `${SCENE}waterfall`, glass: { blur: 1, tint: '#0b202b', opacity: 0.38 } },
       style: {
         Heading: { color: '#9be8dc' },
@@ -62,8 +35,7 @@ export const LOOKS: Look[] = [
   {
     name: 'castle', icon: '🏰', label: { uk: 'Зимовий замок', en: 'Winter Castle' },
     theme: {
-      colors: palette('Зимовий замок', { accent: '#4a78c4', danger: '#c8485a', success: '#4a9a8a', warning: '#d09a4a', pro: '#8f7cc8' },
-        { dark: ['#0d1631', '#14203f', '#1b2b50', '#22355f', '#ecf4fc', '#c4d4ea', '#a0b4d4'] }),
+      colors: COLORS.castle,
       backdrop: { scene: `${SCENE}castle`, glass: { blur: 1, tint: '#0d1631', opacity: 0.44 } },
       style: {
         Heading: { color: '#b4dcf6' },
@@ -76,8 +48,7 @@ export const LOOKS: Look[] = [
   {
     name: 'signal', icon: '📡', label: { uk: 'Сигнал', en: 'Signal' },
     theme: {
-      colors: palette('Сигнал', { accent: '#c8343c', danger: '#d8582f', success: '#4d9a8f', warning: '#c98a2e', pro: '#8f7fb8' },
-        { dark: ['#0b0e11', '#11161a', '#171d22', '#1e262c', '#e6ebec', '#b8c4c9', '#92a0a7'] }),
+      colors: COLORS.signal,
       backdrop: { scene: `${SCENE}signal`, glass: { blur: 0, tint: '#0b0e11', opacity: 0.3 } },
       style: {
         Heading: { fontFamily: ['mono'], color: '#ff7466' },
@@ -90,8 +61,7 @@ export const LOOKS: Look[] = [
   {
     name: 'noir', icon: '🌂', label: { uk: 'Дощовий нуар', en: 'Rainy Noir' },
     theme: {
-      colors: palette('Дощовий нуар', { accent: '#5b7be0', danger: '#d0506a', success: '#3fa39c', warning: '#d49a45', pro: '#b06fc4' },
-        { dark: ['#0a0f26', '#10173a', '#161e47', '#1b2450', '#e8ecfb', '#bcc6ea', '#97a3d0'] }),
+      colors: COLORS.noir,
       backdrop: { scene: `${SCENE}noir`, glass: { blur: 1, tint: '#0a0f26', opacity: 0.44 } },
       style: {
         UserMessage: { backgroundColor: '#26357f', color: '#f3f5ff', radius: 4, paddingX: 14, paddingY: 10 },
@@ -103,8 +73,7 @@ export const LOOKS: Look[] = [
   {
     name: 'eternal', icon: '🌆', label: { uk: 'Безсмертне місто', en: 'Immortal City' },
     theme: {
-      colors: palette('Безсмертне місто', { accent: '#c98a35', danger: '#c4523a', success: '#6f9a63', warning: '#d6a53c', pro: '#5f9a9a' },
-        { dark: ['#0e1212', '#161a18', '#1e211d', '#262821', '#f4e8d2', '#d2c2a4', '#ab9c80'] }),
+      colors: COLORS.eternal,
       backdrop: { scene: `${SCENE}eternal`, glass: { blur: 1, tint: '#0e1212', opacity: 0.5 } },
       style: {
         Heading: { fontFamily: ['serif'], color: '#ffce78', letterSpacing: 0.4 },
@@ -117,8 +86,7 @@ export const LOOKS: Look[] = [
   {
     name: 'pixel-night', icon: '🌙', label: { uk: 'Піксельна ніч', en: 'Pixel Night' },
     theme: {
-      colors: palette('Піксельна ніч', { accent: '#7c86f0', danger: '#dc5a78', success: '#4fb79f', warning: '#d9a83f', pro: '#b57fe0' },
-        { dark: ['#11122b', '#191b3b', '#212348', '#282a52', '#eef0ff', '#c5c9f0', '#9fa5d6'] }),
+      colors: COLORS['pixel-night'],
       backdrop: { scene: `${SCENE}pixel-night`, glass: { blur: 1, tint: '#11122b', opacity: 0.4 } },
       style: {
         Text: { fontFamily: ['mono'], fontSize: 14, lineHeight: 22 },
@@ -132,8 +100,7 @@ export const LOOKS: Look[] = [
   {
     name: 'midnight', icon: '🌌', label: { uk: 'Опівніч', en: 'Midnight' },
     theme: {
-      colors: palette('Опівніч', { accent: '#5a8fd6', danger: '#cf5a5a', success: '#4f9e74', warning: '#c7953f', pro: '#8f7fd0' },
-        { dark: ['#0d141f', '#131c2a', '#192434', '#1f2b3d', '#e6edf7', '#bccadd', '#96a6bd'] }),
+      colors: COLORS.midnight,
       backdrop: { scene: `${SCENE}midnight`, glass: { blur: 1, tint: '#0d141f', opacity: 0.4 } },
       style: {
         UserMessage: { backgroundColor: '#1d4666d9', color: '#eef7fb', radius: 10, paddingX: 14, paddingY: 10 },
@@ -145,8 +112,7 @@ export const LOOKS: Look[] = [
   {
     name: 'train', icon: '🚂', label: { uk: 'Нічний потяг', en: 'Night Train' },
     theme: {
-      colors: palette('Нічний потяг', { accent: '#c47a3c', danger: '#cc5048', success: '#4f9a7c', warning: '#d2a040', pro: '#8f86cc' },
-        { dark: ['#150e18', '#1e1522', '#281c2c', '#322436', '#f7ebe2', '#d8c4bd', '#b39c9c'] }),
+      colors: COLORS.train,
       backdrop: { scene: `${SCENE}train`, glass: { blur: 1, tint: '#150e18', opacity: 0.42 } },
       style: {
         Heading: { fontFamily: ['serif'], color: '#ffc68a' },
@@ -159,8 +125,7 @@ export const LOOKS: Look[] = [
   {
     name: 'deep', icon: '🐙', label: { uk: 'Підводна станція', en: 'Underwater Station' },
     theme: {
-      colors: palette('Підводна станція', { accent: '#2f8fb0', danger: '#d25a68', success: '#3f9e8a', warning: '#cf9a48', pro: '#a07ad0' },
-        { dark: ['#071a26', '#0c2433', '#122f40', '#183a4d', '#e6f6fa', '#bcd9e2', '#94b6c4'] }),
+      colors: COLORS.deep,
       backdrop: { scene: `${SCENE}deep`, glass: { blur: 1, tint: '#071a26', opacity: 0.4 } },
       style: {
         Heading: { color: '#8df0e6' },
@@ -173,8 +138,7 @@ export const LOOKS: Look[] = [
   {
     name: 'cruiser', icon: '📟', label: { uk: 'Зоряний крейсер', en: 'Star Cruiser' },
     theme: {
-      colors: palette('Зоряний крейсер', { accent: '#a8431a', danger: '#a82a22', success: '#2f6a48', warning: '#8a5a10', pro: '#6a4a8a' },
-        { light: ['#cdc19c', '#d8cdab', '#e4dbbf', '#e4dbbf', '#2a1a0e', '#49361f', '#59452b'] }),
+      colors: COLORS.cruiser,
       backdrop: { scene: `${SCENE}cruiser`, glass: { blur: 0, tint: '#d2caaf', opacity: 0 } },
       style: {
         Text: { fontFamily: ['mono'], fontSize: 14, lineHeight: 22 },

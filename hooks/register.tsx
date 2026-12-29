@@ -17,7 +17,7 @@ import { drawShot } from './shots'
 import type { Shot } from './shots'
 import { SKINS } from './skins'
 import { hasWriting, soundOf, SOUNDS } from './sounds'
-import { STILLS } from './stills'
+import { NIGHTS, STILLS } from './stills'
 import { DAYTIMES, lightFor } from './sun'
 import { homeLanguage, LANGUAGES, WORDS } from './words'
 import type { Words } from './words'
@@ -434,9 +434,16 @@ const setTheme = async ($: EngineInterface, name: LookName) => {
 }
 
 const chooseLook = async ($: EngineInterface, name: LookName) => {
-  await $.store.set('look', name)
+  // Спершу сцена, далі панель, а запис на диск останнім: чекати на нього нема чого.
+  const drawn = setTheme($, name)
   await update($, look, () => name)
-  await setTheme($, name)
+  await drawn
+
+  // Поки тема ставилась, людина могла вибрати вже іншу.
+  if ((await read($, look)) !== name) {
+    return
+  }
+  await $.store.set('look', name)
   await remember($, 'look', (await words($)).themeEvent(LOOKS.find(one => one.name === name)!.label[(await read($, settings)).language]))
 }
 
@@ -447,9 +454,9 @@ const chooseLanguage = async ($: EngineInterface, language: Language) => {
 }
 
 const chooseSound = async ($: EngineInterface, name: SoundName) => {
-  await $.store.set('sound', name)
   await update($, sound, () => name)
   await setTheme($, await read($, look))
+  await $.store.set('sound', name)
 }
 
 const chooseVolume = async ($: EngineInterface, volume: number) => {
@@ -458,8 +465,8 @@ const chooseVolume = async ($: EngineInterface, volume: number) => {
 }
 
 const chooseDaytime = async ($: EngineInterface, name: Daytime | 'auto') => {
-  await $.store.set('daytime', name)
   await update($, daytime, () => name)
+  await $.store.set('daytime', name)
 }
 
 // ---------- таймер і ліміти ----------
@@ -592,36 +599,33 @@ const shorten = (text: string, most: number) => (text.length > most ? `${text.sl
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const mySettings = await heldSettings($)
+    // Фон має з'явитися першим: спершу читається лише те, від чого він залежить, а решта вже після нього.
+    const [mySettings, isTold, heldTime, heldSound, heldLook] = await Promise.all([
+      heldSettings($), $.store.get('settings'), $.store.get('daytime'), $.store.get('sound'), $.store.get('look'),
+    ])
+    const mine = LOOKS.find(one => one.name === heldLook) ?? LOOKS[0]!
+    await update($, settings, () => mySettings)
+    await update($, sound, () => SOUNDS.find(one => one === heldSound) ?? 'music')
+    await update($, daytime, () => DAYTIMES.find(one => one.name === heldTime)?.name ?? 'auto')
+    await update($, look, () => mine.name)
+    await syncMinute($)
+    await setTheme($, mine.name)
+    const [heldNotes, strings, heldPrompts, heldModes, myTasks] = await Promise.all([
+      heldList($, 'notes'), heldLinks($), heldList($, 'prompts'), $.store.get('modes'), heldTasks($),
+    ])
+    const known = MODES.map(one => one.name).filter(one => Array.isArray(heldModes) && heldModes.includes(one))
 
     // Вибрану вперше мову слід записати одразу: далі сховище вже не порожнє, і новий користувач здавався б давнім.
-    if ((await $.store.get('settings')) === undefined) {
+    if (isTold === undefined) {
       await $.store.set('settings', mySettings).catch(error => $.ui.log(String(error)))
     }
-    await update($, settings, () => mySettings)
     await $.command.register({ name: 'lofi', description: WORDS[mySettings.language].command })
-    const heldNotes = (await heldList($, 'notes')).map(placed)
-    await update($, notes, () => heldNotes)
-    const strings = await heldLinks($)
+    await update($, notes, () => heldNotes.map(placed))
     await update($, links, () => strings)
-    const heldPrompts = await heldList($, 'prompts')
     await update($, prompts, () => heldPrompts)
-    const heldModes = await $.store.get('modes')
-    const known = MODES.map(one => one.name).filter(one => Array.isArray(heldModes) && heldModes.includes(one))
     await update($, modes, () => known)
-
-    const heldTime = await $.store.get('daytime')
-    await update($, daytime, () => DAYTIMES.find(one => one.name === heldTime)?.name ?? 'auto')
-    const myTasks = await heldTasks($)
     await update($, tasks, () => myTasks)
     await settle($)
-    await syncMinute($)
-    const heldSound = await $.store.get('sound')
-    await update($, sound, () => SOUNDS.find(one => one === heldSound) ?? 'music')
-    const heldLook = await $.store.get('look')
-    const mine = LOOKS.find(one => one.name === heldLook) ?? LOOKS[0]!
-    await update($, look, () => mine.name)
-    await setTheme($, mine.name)
     $.clock.every(5000, () => void tick($))
     await syncJournal($)
     await refreshUsage($)
@@ -730,8 +734,8 @@ export const register: Register = on => {
     const { pane, gutter } = await read($, room)
     const place = { pane, gutter }
     const sunny = { ...place, ...lightFor(await read($, daytime), new Date(await $.clock.now())) }
-    // Поки відеокарта готує сцену, видно лише м'які барви цієї ж сцени.
-    const calm = <Svg source={still} alt={(await words($)).scene} />
+    // Поки відеокарта готує сцену, видно її ж картину, а там, де сцени не рухаються, картина й лишається.
+    const calm = <Svg source={sunny.light < 0.5 ? NIGHTS[scene] ?? still : still} alt={(await words($)).scene} />
 
     switch (scene) {
       case 'waterfall': return <Shader module="./waterfall.ts" values={sunny}>{calm}</Shader>
@@ -829,7 +833,6 @@ export const register: Register = on => {
     const clock = await read($, timer)
     const open = await read($, tab)
     const own = await read($, settings)
-    const kept = await read($, journal)
     const since = await read($, anchor)
     const now = await $.clock.now()
     const skin = SKINS[chosenLook]
@@ -1018,6 +1021,8 @@ export const register: Register = on => {
     }
 
     const work = async () => {
+      // Журнал міняється з кожним повідомленням, тож слухає його лише ця вкладка.
+      const kept = await read($, journal)
       const used = await read($, usage)
       const today = kept.days[dayKey(now)] ?? NO_DAY
       const path = { day: today, chat: kept.chat, streak: streakOf(kept.days, dayKey(now)), all: totalDays(kept.days), heat: heatOf(kept.days, dayKey(now)) }

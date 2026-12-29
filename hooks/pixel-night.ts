@@ -1,5 +1,6 @@
 import {
-  abs, buffer, clamp, composer, cos, floor, fract, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time, unsigned, values, vec2, vec3, vec4,
+  abs, buffer, clamp, composer, cos, floor, fract, int, length, max, min, mix, mod, picture, shader, signed, sin, size, smoothstep, table, time,
+  unsigned, values, vec2, vec3, vec4,
 } from 'claude-code/shader'
 
 // Піксельна ніч: млин, хатинка й квітуче дерево над озером; y росте вгору.
@@ -53,25 +54,30 @@ const noise = (x: number, y: number, s: number): number => {
 const fbm = (x: number, y: number, s: number): number =>
   noise(x, y, s) * 0.5 + noise(x * 2, y * 2, s + 1) * 0.27 + noise(x * 4, y * 4, s + 2) * 0.15 + noise(x * 8, y * 8, s + 3) * 0.08
 
-// Візерунок 4 на 4 для плавних переходів між сусідніми кольорами.
-const dither = (x: number, y: number): number => {
-  const a = mod(x, 2) + mod(y, 2) * 2
-  const b = mod(floor(x / 2), 2) + mod(floor(y / 2), 2) * 2
-  const p = a < 0.5 ? 0 : a < 1.5 ? 2 : a < 2.5 ? 3 : 1
-  const q = b < 0.5 ? 0 : b < 1.5 ? 2 : b < 2.5 ? 3 : 1
+// Те саме для рядка: коли y ціле, двовимірний шум зводиться до двох точок.
+const noise1 = (x: number, y: number, s: number): number => {
+  const i = floor(x)
+  const f = x - i
 
-  return (p * 4 + q + 0.5) / 16
+  return mix(hash(i, y, s), hash(i + 1, y, s), f * f * (3 - 2 * f))
 }
+
+const fbm1 = (x: number, y: number, s: number): number =>
+  noise1(x, y, s) * 0.5 + noise1(x * 2, y * 2, s + 1) * 0.27 + noise1(x * 4, y * 4, s + 2) * 0.15 + noise1(x * 8, y * 8, s + 3) * 0.08
+
+// Візерунок 4 на 4 для плавних переходів між сусідніми кольорами.
+const WEAVE = table([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])
+const dither = (x: number, y: number): number => (WEAVE.at(mod(x, 4) + mod(y, 4) * 4) + 0.5) / 16
 
 const ridge = (x: number, y: number, base: number, slant: number, tree: number, s: number): number => {
   const gap = tree * 0.36
   const g = floor(x / gap)
-  let hit = y < base + slant * x + (fbm(x / 80, 3, s + 5) - 0.5) * tree * 2.4 ? 1 : 0
+  let hit = y < base + slant * x + (fbm1(x / 80, 3, s + 5) - 0.5) * tree * 2.4 ? 1 : 0
 
   for (let i = -2; i < 3; i++) {
     const a = g + i
     const cx = (a + 0.2 + 0.6 * hash(a, 1, s)) * gap
-    const ground = base + slant * cx + (fbm(cx / 80, 3, s + 5) - 0.5) * tree * 2.4
+    const ground = base + slant * cx + (fbm1(cx / 80, 3, s + 5) - 0.5) * tree * 2.4
     const h = tree * (0.5 + 0.8 * hash(a, 2, s))
     const t = ground + h - y
 
@@ -151,8 +157,8 @@ const turf = (x: number, y: number, depth: number, s: number): number => {
   return clamp(floor(3.9 - min(depth, 70) * 0.027 + (fbm(x / 40, y / 16, s + 1) - 0.5) * 4.6 + (hash(a, b, s + 2) - 0.5) * 1.9 + (depth < 3 ? 1.4 : 0)), 0, 6)
 }
 
-const slope = (l: number, H: number): number => floor(H * (0.36 - 0.42 * smoothstep(-22, 118, l)) + (noise(l / 33, 3, 60) - 0.5) * 9)
-const meadow = (r: number, H: number): number => floor(H * (0.18 - 0.24 * smoothstep(20, -120, r)) + (noise(r / 37, 3, 61) - 0.5) * 8)
+const slope = (l: number, H: number): number => floor(H * (0.36 - 0.42 * smoothstep(-22, 118, l)) + (noise1(l / 33, 3, 60) - 0.5) * 9)
+const meadow = (r: number, H: number): number => floor(H * (0.18 - 0.24 * smoothstep(20, -120, r)) + (noise1(r / 37, 3, 61) - 0.5) * 8)
 
 // Вежа млина звужується догори: камінь, дерев'яний ярус, шапка.
 const mill = (u: number, v: number): number => {
@@ -330,7 +336,7 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
   const half = 11 + 15 * smoothstep(26, -6, tv) - tv * 0.018
 
   const bark = (k: number) => {
-    const n = noise((x + 5 * noise(y / 19, 2, 80)) / 3.4, y / 23, 81)
+    const n = noise((x + 5 * noise1(y / 19, 2, 80)) / 3.4, y / 23, 81)
     paint(22 + clamp(floor(2.8 - k * 1.6 + (n - 0.5) * 4.4), 0, 5), 0.6)
   }
 
@@ -387,6 +393,10 @@ const art = buffer({ size: [2048, 1100], once: true, filter: 'nearest' }, p => {
 
 const LAMPS = table([[62, 0.43, 24], [96, 0.4, 34], [196, 0.41, 26], [24, 0.5, 20], [168, 0.4, 44]])
 
+// Спільне для всього кадру: мерехтіння вогнів рахується раз, а не для кожної клітинки.
+const pulse = buffer({ size: [1, 1], float: 32, filter: 'nearest' }, p => vec4(line(time * 3, 160), 0, 0, 0))
+const beat = (n: number): vec4 => pulse.at(vec2(n, 0))
+
 const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const W = live.size.x
   const H = live.size.y
@@ -396,6 +406,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   const x = floor(p.cell.x - mix(edges.x + HALF, edges.y - HALF, k))
   const l = x + HALF
   const r = x - HALF
+  const speck = hash(x, y, 222)
   const fetch = (ax: number, ay: number) => art.at(vec2(ax + floor(art.size.x / 2), ay))
   const air = haze.sample(p.uv)
   const lake = floor(H * 0.235)
@@ -462,7 +473,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
 
   const glow = (dx: number, dy: number, reach: number, tint: vec3, power: number) => {
     const f = max(0, 1 - length(vec2(dx, dy)) / reach)
-    c = vec3(c + tint * (floor(f * f * 7 + hash(x, y, 222) * 0.5) * 0.14 * power))
+    c = vec3(c + tint * (floor(f * f * 7 + speck * 0.5) * 0.14 * power))
   }
 
   // млин: чотири крила з полотном
@@ -507,7 +518,7 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
     // вогнище
     const fu = r - 44
     const fv = y - meadow(44, H) - 1
-    const fire = 0.8 + 0.2 * line(time * 3, 160)
+    const fire = 0.8 + 0.2 * beat(0).r
     glow(fu, fv - 8, 88, vec3(1, 0.5, 0.2), 0.6 * fire)
 
     if (abs(fu) < 14 && fv >= 0 && fv < 40) {
@@ -600,6 +611,6 @@ const live = buffer({ scale: 0.6, filter: 'nearest' }, p => {
   return vec4(min(c, vec3(1)), 1)
 })
 
-const show = picture(p => live.at(vec2(floor(p.uv.x * live.size.x), floor(p.uv.y * live.size.y))))
+const show = picture(p => live.sample(p.uv))
 
-export default shader({ fps: 60, passes: [art, haze, live, show] })
+export default shader({ fps: 60, passes: [art, haze, pulse, live, show] })
