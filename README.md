@@ -12,8 +12,16 @@
 </p>
 
 <p align="center">
-  10 live themes · 20 audio tracks · 4 tabs · English and Ukrainian
+  10 live themes · 20 audio tracks · 6 radio stations · 4 tabs · English and Ukrainian
 </p>
+
+## What's new
+
+- **Signal, rebuilt.** Three snowy places to choose from, a radio with six stations of classical music, and a monitor with your limits.
+- **Star Cruiser.** A retro-futuristic control room whose gauges show how much of your limits you have used.
+- **Night Train.** A warm compartment with the world rolling past the window.
+- **Underwater Station.** Jellyfish, corals, and a whale in the distance.
+- **Faster start.** A picture of the theme appears first, then the live scene takes over.
 
 ## Themes
 
@@ -25,7 +33,7 @@ A theme changes everything at once: the background behind the chat, the app's co
 <td width="50%" valign="top"><img src="docs/themes/castle.webp" alt="Theme “Winter Castle”"><br><b>Winter Castle</b><br>A tower in snowy mountains, with northern lights at night. Sound: wind and snow. Day and night follow the clock.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/themes/signal.webp" alt="Theme “Signal”"><br><b>Signal</b><br>A radio station high in the mountains: cold fog, a mast, a radar dome, and a fence. Two boards beside the chat show the time, limits, tasks, and focus. Sound: wind and radio, with a transmission coming in while Claude writes.</td>
+<td width="50%" valign="top"><img src="docs/themes/signal-bridge-en.webp" alt="Theme “Signal”"><br><b>Signal</b><br>A cold night at a remote radio station, with falling snow. A working receiver on the left, a monitor with your limits and tasks on the right. Sound: wind, or six stations of classical music. <a href="#signal">More below</a>.</td>
 <td width="50%" valign="top"><img src="docs/themes/noir.webp" alt="Theme “Rainy Noir”"><br><b>Rainy Noir</b><br>A neon street, wet asphalt, and an elevated train. Sound: rain and a train.</td>
 </tr>
 <tr>
@@ -43,6 +51,37 @@ A theme changes everything at once: the background behind the chat, the app's co
 </table>
 
 **Signal** and **Star Cruiser** are more than pictures: they show the time, coding time, prompts, tokens, usage limits with the time until they reset, tasks, focus, and whether Claude is working. You can keep the panel closed and still see it all. The other themes will get this too.
+
+## Signal
+
+One theme, three places. Choose one in the panel, on the **Look** tab under the theme; the music keeps playing.
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/themes/signal-bridge-en.webp" alt="Signal, Bridge"><br><b>Bridge</b><br>A lit footbridge to a concrete gate, under a red ringed planet.</td>
+<td width="33%" valign="top"><img src="docs/themes/signal-post-en.webp" alt="Signal, Outpost"><br><b>Outpost</b><br>A desk under a lamp, with a tower and a radar dome in the snow outside.</td>
+<td width="33%" valign="top"><img src="docs/themes/signal-room-en.webp" alt="Signal, Radio room"><br><b>Radio room</b><br>Red light, shelves of folders, tape and headphones on the desk, and a big window.</td>
+</tr>
+</table>
+
+**The receiver really works** in the desktop app, when there is enough room beside the chat:
+
+| What you do | What happens |
+|---|---|
+| Press a key from 1 to 6 | that station starts playing |
+| Drag the big knob | the frequency changes, and the needle stops at the nearest station |
+| Click the knob, or press the lit key again | the radio turns off; click the knob to turn it on again |
+
+While the radio is off, the station keys do nothing, so it never starts by accident. With the panel open there is no room for the receiver, so the panel has the same six buttons and a **Radio** switch.
+
+| Station | Frequency | Music |
+|---|---|---|
+| 1 | 68 kHz | Chopin, Nocturne, Op. 9 No. 2 |
+| 2 | 99 kHz | Satie, Gymnopédie No. 1 |
+| 3 | 130 kHz | Chopin, “Raindrop” Prelude |
+| 4 | 161 kHz | Beethoven, “Moonlight” Sonata |
+| 5 | 192 kHz | Rachmaninoff, Prelude, Op. 32 No. 10 |
+| 6 | 223 kHz | Vivaldi, the storm from “Summer” |
 
 ## Panel
 
@@ -96,6 +135,7 @@ Notes, to-dos, and statistics are stored on your computer, separately from the p
 - `hooks/content.ts`: quick actions and response styles;
 - `hooks/skins.ts`: panel colors and shapes;
 - `hooks/sounds.ts`: sounds.
+- `hooks/player.ts`, `sounds/`: the recordings in Signal.
 
 Check your changes:
 
@@ -103,6 +143,10 @@ Check your changes:
 claude plugin validate .
 claude plugin test .
 ```
+
+## Music
+
+Signal plays real recordings: Chopin's Nocturne Op. 9 No. 2 and “Raindrop” Prelude, Satie's Gymnopédie No. 1, the first movement of Beethoven's “Moonlight” Sonata, Rachmaninoff's Prelude Op. 32 No. 10, and the storm from Vivaldi's “Summer”. Five are CC0 or public domain, courtesy of [Musopen](https://musopen.org). The Rachmaninoff is played by La Pianista and is under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Performers and sources are in [sounds/CREDITS.md](sounds/CREDITS.md).
 
 ## License
 

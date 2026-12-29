@@ -1,11 +1,12 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { isOurs, LOOKS, SCENE } from '../hooks/looks'
+import { isOurs, LOOKS, SCENE, sceneOf, VIEWS } from '../hooks/looks'
 import { bigTime } from '../hooks/clock'
 import { heatOf, plural, spanText, streakOf, workedSince } from '../hooks/journal'
 import { gather, groupOf, placed, toggled } from '../hooks/notes'
-import { gauges, placeOf, slipRows, TALL, tokenCode, tookText } from '../hooks/readings'
+import { PIECES } from '../hooks/player'
+import { dialOf, gauges, placeOf, signalGauges, slipRows, TALL, tokenCode, tookText } from '../hooks/readings'
 import type { Known } from '../hooks/readings'
 import { SKINS } from '../hooks/skins'
 import { NIGHTS, STILLS } from '../hooks/stills'
@@ -35,6 +36,7 @@ const BESIDE = {
 const engine = (on: On, held: Record<string, unknown> = {}, isPlaced = true, hasLimits = true, heard: string[] = []) => {
   const calls: string[] = []
   const layers: (number | undefined)[] = []
+  const scenes: string[] = []
   on('store.get', (_, e) => ({ value: held[e.key] }))
   on('store.set', (_, e) => {
     held[e.key] = e.value
@@ -58,6 +60,7 @@ const engine = (on: On, held: Record<string, unknown> = {}, isPlaced = true, has
     calls.push('theme')
     layers.push(e.sound?.ambience?.layers.length)
     heard.push(JSON.stringify(e.sound ?? ''))
+    scenes.push(typeof e.backdrop === 'object' && 'scene' in e.backdrop ? String(e.backdrop.scene) : '')
 
     return { value: { isDrawn: true, requestId: 'x' } }
   })
@@ -70,7 +73,7 @@ const engine = (on: On, held: Record<string, unknown> = {}, isPlaced = true, has
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.attach', (_, e) => ({ clientId: e.clientId }))
 
-  return Object.assign(calls, { layers })
+  return Object.assign(calls, { layers, scenes })
 }
 
 const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
@@ -276,7 +279,7 @@ test('the cruiser scene gets the readings, and a slip with the log is printed be
   await narrow.unmount()
 })
 
-test('the signal scene gets the same readings, prints no slip, and the radio answers while Claude writes', async ($, on) => {
+test('the signal scene gets the same readings, prints no slip, and the switched off radio keeps quiet while Claude writes', async ($, on) => {
   const clock = mock.clock(on)
   await clock.advance(40 * 86_400_000 + 9 * 3_600_000)
   const heard: string[] = []
@@ -285,7 +288,7 @@ test('the signal scene gets the same readings, prints no slip, and the radio ans
   const beside = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, isWorking: true } })
   await clock.advance(900)
   expect(JSON.stringify(await beside.drawn()).includes('ПОЛАГОДИТИ')).toBe(false)
-  expect(heard[heard.length - 1]!.includes('1900')).toBe(true)
+  expect([heard[heard.length - 1]!.includes('230'), heard[heard.length - 1]!.includes('1900')]).toEqual([true, false])
   const scene = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 's', props: { scene: `${SCENE}signal`, plugin: 'lofi-space', glass: false } } as never)
   const values = JSON.parse(JSON.stringify(await scene.drawn()).match(/"values":(\{[^}]*\})/)![1]!) as Record<string, number>
   expect([Math.floor(values.a! / 120) % 2, Math.floor(values.b! / 24), Math.floor(values.e! / 2) % 51]).toEqual([1, 1, 41])
@@ -453,10 +456,11 @@ test('every look is accepted, and the live picture is drawn for each', async ($,
   }
   expect(calls.filter(one => one === 'theme').length).toBe(LOOKS.length)
   const names = LOOKS.filter(one => one.theme !== null).map(one => one.name).sort()
-  expect(Object.keys(STILLS).sort()).toEqual([...names])
-  expect(Object.keys(THUMBS).sort()).toEqual([...names])
+  const scenes = names.flatMap(name => (name === 'signal' ? VIEWS.map(one => sceneOf(name, one.name)) : [name])).sort()
+  expect(Object.keys(STILLS).sort()).toEqual(scenes)
+  expect(Object.keys(THUMBS).sort()).toEqual(scenes)
 
-  for (const scene of names) {
+  for (const scene of scenes) {
     const drawn = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: scene, props: { scene: `${SCENE}${scene}`, plugin: 'lofi-space', glass: false } } as never)
     expect(JSON.stringify(await drawn.drawn()).includes(`${scene}.ts`)).toBe(true)
     await drawn.unmount()
@@ -571,7 +575,7 @@ test('every picture of the pane stands on a blank one that no theme or language 
     expect(all.filter(one => !one.endsWith('</svg>')).map(one => `${one}</svg>`)).toEqual(held)
   }
   await ui.press({ key: 'tab-look' })
-  await ui.press({ key: 'look-signal' })
+  await ui.press({ key: 'look-noir' })
   const before = await blanks()
   await ui.press({ key: 'look-cruiser' })
   expect(await blanks()).toEqual(before)
@@ -761,4 +765,133 @@ test('every ready picture fits the size an app takes, and the night has its own'
   const drawn = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 'castle', props: { scene: `${SCENE}castle`, plugin: 'lofi-space', glass: false } } as never)
   expect(JSON.stringify(await drawn.drawn()).includes(JSON.stringify(NIGHTS.castle).slice(1, -1))).toBe(true)
   await drawn.unmount()
+})
+
+test('Signal is one theme with three places: the choice shows, is kept, and leaves other themes alone', async ($, on) => {
+  mock.clock(on)
+  const held: Record<string, unknown> = { look: 'castle' }
+  const { scenes } = engine(on, held)
+  await $.session.start(START)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-look' })
+  expect(await ui.find({ key: 'place-post' })).toBe(undefined)
+  await ui.press({ key: 'look-signal' })
+  await ui.press({ key: 'place-post' })
+  await ui.press({ key: 'place-room' })
+  expect(scenes).toEqual(['castle', 'signal-bridge', 'signal-post', 'signal-room'].map(one => `${SCENE}${one}`))
+  expect([held.look, held.place]).toEqual(['signal', 'room'])
+  await ui.press({ key: 'look-noir' })
+  await ui.press({ key: 'look-signal' })
+  expect(scenes[scenes.length - 1]).toBe(`${SCENE}signal-room`)
+  await ui.unmount()
+})
+
+test('the drawn receiver answers the pointer: keys and the turned knob choose stations, a click silences', async ($, on) => {
+  const clock = mock.clock(on)
+  const held: Record<string, unknown> = { look: 'signal', place: 'post', sound: 'nature' }
+  engine(on, held)
+  await $.session.start(START)
+  // Без показаного фону мод за чотири секунди вирішить, що вікна немає, і прибере кнопки.
+  const scene = await $.ui.mount({ plugin: 'lofi-space', component: 'Backdrop', surface: 'desktop', requestId: 's', props: { scene: `${SCENE}signal-post`, plugin: 'lofi-space', glass: false } } as never)
+  const ui = await $.ui.mount(BESIDE)
+  await clock.advance(100)
+  const { zones } = dialOf('post')
+  const seen = async () => JSON.stringify(await ui.drawn({ in: 'dial' }))
+  const middle = (station: number) => {
+    const { from, to, top, bottom } = zones.find(one => one.station === station)!
+
+    return { x: Math.floor((from + to) / 2), y: Math.floor((top + bottom) / 2) }
+  }
+  const press = async (station: number, says: string) => {
+    const at = middle(station)
+    await ui.pointer({ type: 'move', ...at })
+    await clock.advance(50)
+    expect((await seen()).includes(says)).toBe(true)
+    await ui.pointer({ type: 'down', ...at, button: 'left' })
+    await ui.pointer({ type: 'up', ...at, button: 'left' })
+    await clock.advance(400)
+  }
+  // Застосунок віддає курсор лише елементам із видимим йому тлом: без нього натискання падають на фон.
+  const grounds = (await seen()).match(/"backgroundColor":"#[0-9a-f]{8}"/g) ?? []
+  expect(grounds.length).toBe(7)
+  expect(grounds.every(one => !one.endsWith('00"'))).toBe(true)
+  expect((await seen()).split('·').length).toBe(8)
+
+  // Вимкнений приймач мовчить, хоч куди тисни: його вмикає лише ручка.
+  await press(3, 'Радіо вимкнено')
+  expect([held['station'], held['sound']]).toEqual([undefined, 'nature'])
+  await press(-1, 'увімкнути')
+  expect(held['sound']).toBe('music')
+
+  for (const i of [1, 2, 3, 4, 5, 0, 5]) {
+    await press(i, `${i + 1} ${PIECES[i]!.title.uk}`)
+    expect([held['station'], held['sound'], held['place']]).toEqual([i, 'music', 'post'])
+  }
+  // Та сама клавіша вдруге вимикає радіо.
+  await press(5, '6 Вівальді')
+  expect(held['sound']).toBe('nature')
+  await press(-1, 'увімкнути')
+  await press(-1, 'вимкнути')
+  expect(held['sound']).toBe('nature')
+  await press(-1, 'увімкнути')
+  expect([held['sound'], held['station']]).toEqual(['music', 5])
+
+  // Від останньої станції ручку тягнуть ліворуч: 62 кілогерци — це дві станції.
+  const from = middle(-1)
+  await ui.pointer({ type: 'down', ...from, button: 'left' })
+  await ui.pointer({ type: 'move', x: from.x - 5, y: from.y, button: 'left' })
+  await clock.advance(50)
+  expect((await seen()).includes('188 кГц · Рахманінов')).toBe(true)
+  await ui.pointer({ type: 'move', x: from.x - 9, y: from.y, button: 'left' })
+  await clock.advance(50)
+  await ui.pointer({ type: 'up', x: from.x - 9, y: from.y, button: 'left' })
+  await clock.advance(400)
+  expect([held['station'], held['sound']]).toEqual([3, 'music'])
+  await scene.unmount()
+  await ui.unmount()
+  const narrow = await $.ui.mount({ ...BESIDE, props: { ...BESIDE.props, maxColumns: 20 } })
+  expect(JSON.stringify(await narrow.drawn()).includes('dial')).toBe(false)
+  await narrow.unmount()
+})
+
+// Середини клавіш, виміряні на малюнку сцени: точки вгору від низу вікна. Застосунок ставить низ шару на 12 точок вище, рядок там 13 точок.
+test('zones of the receiver lie on the drawn keys', () => {
+  const drawn = { bridge: [122, 76], post: [212, 167], room: [186, 134] }
+
+  for (const { name } of VIEWS) {
+    const { zones, low, rows } = dialOf(name)
+
+    for (let i = 0; i < 6; i++) {
+      const { top, bottom } = zones.find(one => one.station === i)!
+      const height = (row: number) => 12 + (low + rows - row) * 13
+      const key = drawn[name][i < 3 ? 0 : 1]!
+      expect(height(top) > key + 18 && height(bottom) < key - 18).toBe(true)
+    }
+  }
+})
+
+test('zones of the receiver never overlap and stay inside', () => {
+  for (const { name } of VIEWS) {
+    const { zones, columns, rows } = dialOf(name)
+    zones.forEach((one, i) => {
+      expect(one.from < one.to && one.top < one.bottom && one.from >= 0 && one.top >= 0 && one.to <= columns + 0.01 && one.bottom <= rows + 0.01).toBe(true)
+      expect(zones.slice(i + 1).some(two => two.from < one.to - 0.01 && one.from < two.to - 0.01 && two.top < one.bottom - 0.01 && one.top < two.bottom - 0.01)).toBe(false)
+    })
+  }
+})
+
+test('the console numbers carry the station beside prompts and working time', () => {
+  for (let station = 0; station < 7; station++) {
+    for (const [prompts, active] of [[0, 0], [99, 59 * 300_000], [137, 7 * 3_600_000], [9999, 1e9]] as const) {
+      const { f, g } = signalGauges({ ...KNOWN, today: { ...KNOWN.today, prompts, active } }, station)
+      expect(f <= 1023 && g <= 1023 && Number.isInteger(f) && Number.isInteger(g)).toBe(true)
+      expect(Math.floor(g / 256) + 4 * Math.floor(f / 510)).toBe(station)
+      const count = Math.floor(g / 2) % 128
+      const hold = Math.floor(f / 5) % 102
+      expect(count < 100 ? count : count * 10 - 900).toBe(prompts < 100 ? prompts : prompts === 137 ? 130 : 370)
+      expect(hold < 60 ? hold * 5 : hold * 15 - 600).toBe(active === 0 ? 0 : prompts === 99 ? 295 : prompts === 137 ? 420 : 915)
+      expect(f % 5).toBe(gauges(KNOWN).f % 5)
+      expect(g % 2).toBe(gauges(KNOWN).g % 2)
+    }
+  }
 })

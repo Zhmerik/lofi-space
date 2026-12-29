@@ -1,22 +1,23 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderElement } from 'claude-code'
+import type { EngineInterface, Register, RenderElement, ThemeSetArgs } from 'claude-code'
 
-import type { BlockName, Chat, Day, Daytime, FocusTimer, Happening, Journal, Language, Limit, Link, LookName, ModeName, Note, Phase, Prompt, Choices, SoundName, Tab, Task, Turn, Usage, Work } from '../types'
-import { themeCard } from './card'
+import type { BlockName, Chat, Day, Daytime, FocusTimer, Happening, Journal, Language, Limit, Link, LookName, ModeName, Note, Phase, PlaceName, Prompt, Choices, SoundName, Tab, Task, Turn, Usage, Work } from '../types'
+import { placeCard, themeCard } from './card'
 import type { Face } from './clock'
 import { BLOCKS, MODES, PLACES, PROMPTS } from './content'
 import { bigButton, blank, chip, heading, longButton, tab as tabButton, taskRow, tile, volumeBar } from './draw'
 import { told as translated } from './events'
 import type { IconName } from './icons'
 import { added, clockText, dayKey, heatOf, NO_DAY, PAUSE, streakOf, totalDays, workedSince } from './journal'
-import { isOurs, LOOKS, SCENE } from './looks'
-import { BROAD, gauges, placeOf, SLIM, slipRows, TALL } from './readings'
+import { isOurs, LOOKS, placeBackdrop, SCENE, sceneOf, VIEWS } from './looks'
+import { BROAD, dialOf, gauges, placeOf, signalGauges, SLIM, slipRows, TALL } from './readings'
 import type { Known } from './readings'
+import { khzOf, PIECES, syncMusic } from './player'
 import { gather, groupOf, isLink, placed, toggled } from './notes'
 import { drawShot } from './shots'
 import type { Shot } from './shots'
 import { SKINS } from './skins'
-import { hasWriting, soundOf, SOUNDS } from './sounds'
+import { hasWriting, loudOf, soundOf, SOUNDS } from './sounds'
 import { NIGHTS, STILLS } from './stills'
 import { DAYTIMES, lightFor } from './sun'
 import { homeLanguage, LANGUAGES, WORDS } from './words'
@@ -60,6 +61,9 @@ const sound = atom({ plugin: 'lofi-space', key: 'sound' } as const, 'music', { s
 const preset = atom({ plugin: 'lofi-space', key: 'preset' } as const, 25, { shape: 'preset-1' })
 const anchor = atom({ plugin: 'lofi-space', key: 'anchor' } as const, 0, { shape: 'anchor-1' })
 const journal = atom({ plugin: 'lofi-space', key: 'journal' } as const, { days: {}, chat: NO_CHAT, events: [] }, { shape: 'journal-1' })
+const spot = atom({ plugin: 'lofi-space', key: 'place' } as const, 'bridge', { shape: 'place-1' })
+const piece = atom({ plugin: 'lofi-space', key: 'piece' } as const, '', { shape: 'piece-1' })
+const station = atom({ plugin: 'lofi-space', key: 'station' } as const, 0, { shape: 'station-1' })
 const tasks = atom({ plugin: 'lofi-space', key: 'tasks' } as const, [], { shape: 'tasks-1' })
 const settings = atom({ plugin: 'lofi-space', key: 'tuning' } as const, PLAIN, { shape: 'tuning-2' })
 const room = atom({ plugin: 'lofi-space', key: 'room' } as const, { pane: 0, gutter: 0, side: 0 }, { shape: 'room-2' })
@@ -73,6 +77,8 @@ const CELL = 6.6
 // Відступ роздруківки від чату й від низу, у клітинках тексту: так вона лягає на папір, який малює сцена.
 const ASIDE = 7.5
 const LIFT = 2.6
+// Вужче поле збоку від чату вже не вміщає клавіш приймача.
+const KEYS = 30
 
 // Слова тією мовою, яку людина вибрала в налаштуваннях.
 const words = async ($: EngineInterface) => WORDS[(await read($, settings)).language]
@@ -367,16 +373,23 @@ const note = (line: string) => {
 }
 
 const openPane = async ($: EngineInterface) => {
-  await settle($)
-  await syncJournal($)
   const opened = await $.ui.open({ id: PANE, title: TITLE })
   note(`pane: ${opened.isPlaced ? 'placed' : opened.reason}`)
+  let isPlaced = opened.isPlaced
 
-  if (!opened.isPlaced) {
+  // Вікно могло саме перемальовуватись: перш ніж казати, що місця нема, дивимось ще раз.
+  if (!isPlaced) {
+    await $.clock.sleep(700)
+    isPlaced = (await $.ui.panes().catch(() => [])).some(one => one.id === PANE && one.isPlaced)
+  }
+  await settle($)
+  await syncJournal($)
+
+  if (!isPlaced) {
     $.ui.toast((await words($)).noRoom)
   }
 
-  return opened.isPlaced
+  return isPlaced
 }
 
 // Пульт друкує, поки Claude відповідає: звук теми міняється, картинка лишається. Коротких пауз між ходами не чути.
@@ -388,28 +401,62 @@ const syncWriting = ($: EngineInterface) => {
     if (isOn !== isWriting) {
       isWriting = isOn
 
-      if (hasWriting(name) && (await read($, sound)) !== 'off' && (await read($, backdrop)) !== 'hidden') {
+      if (hasWriting(name) && (await read($, sound)) !== 'off' && !((await read($, sound)) === 'music' && await isRecorded($, name)) && (await read($, backdrop)) !== 'hidden') {
         await setTheme($, name)
       }
     }
   })
 }
 
-const setTheme = async ($: EngineInterface, name: LookName) => {
+// На Mac застосунок грав би записи з усіх відкритих чатів одразу, тож там лишається музика з чисел.
+let isMac: boolean | undefined
+
+const isRecorded = async ($: EngineInterface, name: LookName) => {
+  if (name !== 'signal') {
+    return false
+  }
+  isMac ??= await $.session.info().then(one => one.platform === 'macos', () => false)
+
+  return !isMac
+}
+
+// Ручку чи клавішу щойно зрушили, а нова станція ще не вступила.
+let isTuning = false
+
+const playStation = async ($: EngineInterface, isOn: boolean, isTurned: boolean) => {
+  const { volume } = await read($, settings)
+  const chosen = await read($, station)
+  syncMusic($, isOn ? { station: chosen, gain: loudOf(volume) } : undefined, isTurned, now => {
+    void update($, piece, () => now)
+    // Дограла станція — стрілка переходить на наступну разом із музикою.
+    // Поки людина вибирає іншу, стара не має її перебити.
+    void update($, station, was => (now === '' || isTuning ? was : PIECES.findIndex(one => one.name === now)))
+  })
+}
+
+const setTheme = async ($: EngineInterface, name: LookName, isTurned = false) => {
   const { theme: plainTheme, label } = LOOKS.find(one => one.name === name) ?? LOOKS[0]!
   const { language, volume } = await read($, settings)
-  const base = plainTheme.colors === undefined ? plainTheme : { ...plainTheme, colors: { ...plainTheme.colors, label: label[language] } }
+  const chosen = await read($, spot)
+  const scene = sceneOf(name, chosen)
+  const base: ThemeSetArgs = {
+    ...plainTheme,
+    ...(name === 'signal' && { backdrop: placeBackdrop(chosen) }),
+    ...(plainTheme.colors && { colors: { ...plainTheme.colors, label: label[language] } }),
+  }
   themeTurn += 1
   const turn = themeTurn
 
   // Коли міняється лише звук, сцена та сама, і застосунок не мусить питати про неї знову.
-  if (standing !== name) {
+  if (standing !== scene) {
     isSceneAsked = false
-    standing = name
+    standing = scene
   }
   await update($, backdrop, () => '')
 
-  const audible = soundOf(name, await read($, sound), volume, isWriting)
+  const heard = await read($, sound)
+  const isTaped = await isRecorded($, name)
+  const audible = soundOf(name, heard, volume, isWriting, isTaped)
   const theme = audible ? { ...base, sound: audible } : base
   let reason = ''
 
@@ -424,6 +471,11 @@ const setTheme = async ($: EngineInterface, name: LookName) => {
     await $.theme.set(plain)
   }
   note(`theme ${name}: ${reason === '' ? 'drawn' : reason}`)
+
+  // Поки тема ставилась, могли вибрати вже іншу: музику веде лише остання.
+  if (turn === themeTurn) {
+    await playStation($, isTaped && heard === 'music' && reason === '', isTurned)
+  }
   $.clock.after(3000, async () => {
     if (!isSceneAsked && turn === themeTurn) {
       note(`theme ${name}: scene not asked`)
@@ -435,7 +487,7 @@ const setTheme = async ($: EngineInterface, name: LookName) => {
 
 const chooseLook = async ($: EngineInterface, name: LookName) => {
   // Спершу сцена, далі панель, а запис на диск останнім: чекати на нього нема чого.
-  const drawn = setTheme($, name)
+  const drawn = setTheme($, name, true)
   await update($, look, () => name)
   await drawn
 
@@ -447,16 +499,71 @@ const chooseLook = async ($: EngineInterface, name: LookName) => {
   await remember($, 'look', (await words($)).themeEvent(LOOKS.find(one => one.name === name)!.label[(await read($, settings)).language]))
 }
 
+const choosePlace = async ($: EngineInterface, name: PlaceName) => {
+  await update($, spot, () => name)
+  await setTheme($, 'signal', true)
+
+  // Поки сцена ставилась, людина могла вибрати вже іншу.
+  if ((await read($, spot)) === name) {
+    await $.store.set('place', name)
+  }
+}
+
 const chooseLanguage = async ($: EngineInterface, language: Language) => {
   await changeSettings($, was => ({ ...was, language }))
   await $.command.register({ name: 'lofi', description: WORDS[language].command })
   await refreshUsage($)
 }
 
-const chooseSound = async ($: EngineInterface, name: SoundName) => {
+const chooseSound = async ($: EngineInterface, name: SoundName, isTurned = false) => {
   await update($, sound, () => name)
-  await setTheme($, await read($, look))
+  await setTheme($, await read($, look), isTurned)
   await $.store.set('sound', name)
+}
+
+let tuneTurn = 0
+
+// Стрілка їде одразу, а музика вступає, щойно ручка спинилась: інакше кожна станція на шляху починала б грати.
+const tune = async ($: EngineInterface, chosen: number) => {
+  // Вимкнене радіо станцій не ловить: спершу його треба ввімкнути.
+  if ((await read($, sound)) !== 'music' || (await read($, station)) === chosen) {
+    return
+  }
+  tuneTurn += 1
+  const turn = tuneTurn
+  isTuning = true
+  await update($, station, () => chosen)
+  $.clock.after(300, async () => {
+    if (turn !== tuneTurn) {
+      return
+    }
+    isTuning = false
+    await $.store.set('station', chosen)
+    await playStation($, (await read($, sound)) === 'music' && (await read($, backdrop)) !== 'hidden' && await isRecorded($, await read($, look)), true)
+  })
+}
+
+const switchRadio = async ($: EngineInterface) => {
+  const isOn = (await read($, sound)) === 'music'
+  await chooseSound($, isOn ? 'nature' : 'music', !isOn)
+}
+
+// Клавіша станції, що вже грає, вимикає радіо, як на справжньому приймачі.
+const pressStation = async ($: EngineInterface, chosen: number) =>
+  (await read($, sound)) === 'music' && (await read($, station)) === chosen ? switchRadio($) : tune($, chosen)
+
+const onDial = async ($: EngineInterface, data: unknown) => {
+  const told = typeof data === 'object' && data !== null ? data : {}
+  void $.clock.after(1000, () => void $.store.set('background-log', log))
+  note(`dial: ${JSON.stringify(told)}`)
+
+  if ('station' in told && typeof told.station === 'number' && PIECES[told.station] !== undefined) {
+    await tune($, told.station)
+  } else if ('key' in told && typeof told.key === 'number' && PIECES[told.key] !== undefined) {
+    await pressStation($, told.key)
+  } else if ('knob' in told) {
+    await switchRadio($)
+  }
 }
 
 const chooseVolume = async ($: EngineInterface, volume: number) => {
@@ -593,6 +700,9 @@ const knownNow = async ($: EngineInterface): Promise<Known> => {
   }
 }
 
+// Що показує приймач: 0 — музику вимкнено, далі номер станції.
+const tunedTo = async ($: EngineInterface) => ((await read($, sound)) === 'music' ? (await read($, station)) + 1 : 0)
+
 // ---------- малюнки ----------
 
 const shorten = (text: string, most: number) => (text.length > most ? `${text.slice(0, most).trimEnd()}…` : text)
@@ -600,13 +710,15 @@ const shorten = (text: string, most: number) => (text.length > most ? `${text.sl
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // Фон має з'явитися першим: спершу читається лише те, від чого він залежить, а решта вже після нього.
-    const [mySettings, isTold, heldTime, heldSound, heldLook] = await Promise.all([
-      heldSettings($), $.store.get('settings'), $.store.get('daytime'), $.store.get('sound'), $.store.get('look'),
+    const [mySettings, isTold, heldTime, heldSound, heldLook, heldPlace, heldStation] = await Promise.all([
+      heldSettings($), $.store.get('settings'), $.store.get('daytime'), $.store.get('sound'), $.store.get('look'), $.store.get('place'), $.store.get('station'),
     ])
     const mine = LOOKS.find(one => one.name === heldLook) ?? LOOKS[0]!
     await update($, settings, () => mySettings)
     await update($, sound, () => SOUNDS.find(one => one === heldSound) ?? 'music')
     await update($, daytime, () => DAYTIMES.find(one => one.name === heldTime)?.name ?? 'auto')
+    await update($, spot, () => VIEWS.find(one => one.name === heldPlace)?.name ?? 'bridge')
+    await update($, station, () => (typeof heldStation === 'number' && PIECES[heldStation] !== undefined ? heldStation : 0))
     await update($, look, () => mine.name)
     await syncMinute($)
     await setTheme($, mine.name)
@@ -717,7 +829,9 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
-    const scene = e.props.scene.startsWith(SCENE) ? e.props.scene.slice(SCENE.length) : ''
+    const asked = e.props.scene.startsWith(SCENE) ? e.props.scene.slice(SCENE.length) : ''
+    // Стара назва сцени могла лишитися з попередньої версії.
+    const scene = asked === 'signal' ? sceneOf('signal', await read($, spot)) : asked
     const still = STILLS[scene]
     note(`backdrop asked: ${e.surface}, ${e.props.scene}`)
 
@@ -740,7 +854,9 @@ export const register: Register = on => {
     switch (scene) {
       case 'waterfall': return <Shader module="./waterfall.ts" values={sunny}>{calm}</Shader>
       case 'castle': return <Shader module="./castle.ts" values={sunny}>{calm}</Shader>
-      case 'signal': return <Shader module="./signal.ts" values={gauges(await knownNow($))}>{calm}</Shader>
+      case 'signal-bridge': return <Shader module="./signal-bridge.ts" values={signalGauges(await knownNow($), await tunedTo($))}>{calm}</Shader>
+      case 'signal-post': return <Shader module="./signal-post.ts" values={signalGauges(await knownNow($), await tunedTo($))}>{calm}</Shader>
+      case 'signal-room': return <Shader module="./signal-room.ts" values={signalGauges(await knownNow($), await tunedTo($))}>{calm}</Shader>
       case 'noir': return <Shader module="./noir.ts" values={place}>{calm}</Shader>
       case 'eternal': return <Shader module="./eternal.ts" values={place}>{calm}</Shader>
       case 'pixel-night': return <Shader module="./pixel-night.ts" values={place}>{calm}</Shader>
@@ -758,7 +874,9 @@ export const register: Register = on => {
     const was = await read($, room)
 
     if (e.surface === 'desktop' && now.pane > 0 && (was.pane !== now.pane || was.gutter !== now.gutter)) {
-      note(`room: ${e.props.floatColumns} columns, ${e.props.maxColumns} beside, ${e.props.floatRows} rows`)
+      const size = `room: ${e.props.floatColumns} columns, ${e.props.maxColumns} beside, ${e.viewport?.columns ?? '?'} by ${e.viewport?.rows ?? '?'}`
+      note(size)
+      void $.store.set('background-room', size)
       // Чат поширшав якраз на ширину панелі — отже, її сховали.
       const grown = (now.pane - was.pane) / Math.max(1, was.side)
       $.clock.after(30, () => void update($, room, old => ({ ...now, side: was.pane > 0 && grown > 0.85 && grown < 1.2 ? 0 : old.side })))
@@ -773,6 +891,29 @@ export const register: Register = on => {
       })
     }
     const columns = Math.min(BROAD, Math.floor(maxColumns - ASIDE - 1))
+
+    // У «Сигналі» клавіші й ручка намальованого приймача справді натискаються.
+    if (e.surface === 'desktop' && maxColumns >= KEYS && (await read($, look)) === 'signal' && (await read($, backdrop)) !== 'hidden') {
+      const { language } = await read($, settings)
+      const say = WORDS[language]
+      const dial = dialOf(await read($, spot))
+      const stations = PIECES.map(({ title }, i) => ({
+        khz: khzOf(i), label: `${i + 1} ${title[language]}`, off: `${i + 1} ${title[language]} · ${say.keyOff}`, wave: `${say.khz} · ${title[language].split(',')[0]!}`,
+      }))
+      const isOn = (await read($, sound)) === 'music'
+      const { Box, Client } = $.ui.resolve(e)
+
+      return (
+        <Box width={0} height={1}>
+          <Box position="absolute" left={dial.left} bottom={dial.low} width={dial.columns} height={dial.rows}>
+            <Client
+              key="dial" module="./dial.tsx" width={dial.columns} height={dial.rows}
+              props={{ zones: dial.zones, stations, station: await read($, station), isOn, knob: isOn ? say.knobOff : say.knobOn, silent: say.silent, columns: dial.columns, rows: dial.rows }}
+            />
+          </Box>
+        </Box>
+      )
+    }
 
     if (e.surface !== 'desktop' || columns < SLIM || floatRows < 10 || (await read($, look)) !== 'cruiser' || (await read($, backdrop)) === 'hidden') {
       return next(e)
@@ -810,10 +951,15 @@ export const register: Register = on => {
       await onBoard($, e.data)
     }
 
+    if (e.element === 'dial') {
+      await onDial($, e.data)
+    }
+
     return next(e)
   })
 
   on('ui.close', { id: PANE }, async ($, e, next) => {
+    note(`pane closed: ${typeof e.origin === 'string' ? e.origin : JSON.stringify(e.origin)}`)
     await update($, room, old => (old.side === 0 ? old : { ...old, side: 0 }))
 
     return next(e)
@@ -913,6 +1059,9 @@ export const register: Register = on => {
       const place = PLACES[chosenLook][language]
 
       const isLoud = heard !== 'off'
+      const now = await read($, piece)
+      const tuned = await read($, station)
+      const title = PIECES.find(one => one.name === now)?.title[language]
       const bars = [1, 2, 3, 4, 5].map(level => ({
         share: 6,
         item: key(`volume-${level}`, say.volume(level), volumeBar(skin, level, isLoud && level <= own.volume), () => chooseVolume($, level)),
@@ -923,8 +1072,13 @@ export const register: Register = on => {
           { share: 39, item: image(chip(skin, 187, 40, 'ear', place, false), say.soundsOf(place)) },
           { share: 9, item: key('sound-off', isLoud ? say.soundOff : say.soundOn, chip(skin, 43, 40, isLoud ? 'loud' : 'mute', '', false), () => chooseSound($, isLoud ? 'off' : 'nature')) },
           ...bars,
-          { share: 21, item: key('sound-music', say.music, chip(skin, 101, 40, 'tune', say.music, heard === 'music'), () => chooseSound($, heard === 'music' ? 'nature' : 'music')) },
+          { share: 21, item: key('sound-music', chosenLook === 'signal' ? say.radio : say.music, chip(skin, 101, 40, 'tune', chosenLook === 'signal' ? say.radio : say.music, heard === 'music'), () => chooseSound($, heard === 'music' ? 'nature' : 'music')) },
         ]),
+        ...(chosenLook === 'signal' && heard === 'music' ? [row(PIECES.map((one, i) => ({
+          share: 16,
+          item: key(`station-${i + 1}`, `${i + 1} ${one.title[language]}`, chip(skin, 72, 38, '', String(i + 1), i === tuned), () => pressStation($, i)),
+        })))] : []),
+        ...(isLoud && title !== undefined ? [<Text dimColor size="caption">{say.playing(title)}</Text>] : []),
         ...(isLoud ? [<Text dimColor size="caption">{say.speaker}</Text>] : []),
       ])
     }
@@ -1105,6 +1259,7 @@ export const register: Register = on => {
     const looks = async () => {
       const problem = await read($, backdrop)
       const time = await read($, daytime)
+      const chosenPlace = await read($, spot)
 
       return (
         <Box flexDirection="column" gap="md">
@@ -1118,7 +1273,17 @@ export const register: Register = on => {
           )}
           <Box flexDirection="column" gap="xs">
             {image(heading(skin, 'look', say.themes), say.themes)}
-            {LOOKS.map(({ name, label }) => key(`look-${name}`, name === chosenLook ? `${label[language]}, ${say.isOn}` : label[language], themeCard(name, label[language], name === chosenLook, say.isOn), () => chooseLook($, name)))}
+            {LOOKS.flatMap(({ name, label }) => [
+              key(`look-${name}`, name === chosenLook ? `${label[language]}, ${say.isOn}` : label[language], (
+                themeCard(name, label[language], name === chosenLook, say.isOn, sceneOf(name, chosenPlace))
+              ), () => chooseLook($, name)),
+              ...(name === 'signal' && chosenLook === 'signal' ? [row(VIEWS.map((one, at) => ({
+                share: 33,
+                item: key(`place-${one.name}`, one.name === chosenPlace ? `${at + 1} ${one.label[language]}, ${say.isOn}` : `${at + 1} ${one.label[language]}`, (
+                  placeCard(skin, sceneOf('signal', one.name), at + 1, one.label[language], one.name === chosenPlace)
+                ), () => choosePlace($, one.name)),
+              })))] : []),
+            ])}
           </Box>
         </Box>
       )

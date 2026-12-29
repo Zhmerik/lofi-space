@@ -77,7 +77,7 @@ export const MODES: { name: ModeName; icon: IconName; label: Both; text: Both }[
 export const PLACES: Record<LookName, Both> = {
   waterfall: { uk: 'Вода і птахи', en: 'Water and birds' },
   castle: { uk: 'Вітер і сніг', en: 'Wind and snow' },
-  signal: { uk: 'Радіостанція', en: 'Radio station' },
+  signal: { uk: 'Вітер у горах', en: 'Mountain wind' },
   noir: { uk: 'Дощ і потяг', en: 'Rain and train' },
   eternal: { uk: 'Гул міста', en: 'City hum' },
   'pixel-night': { uk: 'Вогнище й ніч', en: 'Fire and night' },

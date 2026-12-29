@@ -1,10 +1,20 @@
 import type { ThemeSetArgs } from 'claude-code'
 
-import type { Language, LookName } from '../types'
+import type { Language, LookName, PlaceName } from '../types'
 import { COLORS } from './colors'
 
 // Власний початок назви сцени: інший плагін з темою її не впізнає й не намалює замість неї свою.
 export const SCENE = 'lofi-space-'
+
+// «Сигнал» має три сцени: тема одна, а місце людина вибирає під нею.
+export const VIEWS: { name: PlaceName; label: Record<Language, string> }[] = [
+  { name: 'bridge', label: { uk: 'Міст', en: 'Bridge' } },
+  { name: 'post', label: { uk: 'Пост', en: 'Outpost' } },
+  { name: 'room', label: { uk: 'Радіорубка', en: 'Radio room' } },
+]
+export const placeBackdrop = (place: PlaceName) =>
+  ({ scene: `${SCENE}signal-${place}`, glass: { blur: 0, tint: '#0b0e11', opacity: 0.3 } }) as const
+export const sceneOf = (name: LookName, place: PlaceName) => (name === 'signal' ? `signal-${place}` : name)
 
 export type Look = { name: LookName; label: Record<Language, string>; icon: string; theme: ThemeSetArgs }
 
@@ -49,7 +59,7 @@ export const LOOKS: Look[] = [
     name: 'signal', icon: '📡', label: { uk: 'Сигнал', en: 'Signal' },
     theme: {
       colors: COLORS.signal,
-      backdrop: { scene: `${SCENE}signal`, glass: { blur: 0, tint: '#0b0e11', opacity: 0.3 } },
+      backdrop: placeBackdrop('bridge'),
       style: {
         Heading: { fontFamily: ['mono'], color: '#ff7466' },
         UserMessage: { backgroundColor: '#741a1c', color: '#fff0ec', radius: 1, borderColor: '#d8443a', paddingX: 14, paddingY: 10 },

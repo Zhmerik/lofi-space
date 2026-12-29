@@ -1,4 +1,4 @@
-import type { Day, FocusTimer, Happening, Language, Task, Turn, Usage, Work } from '../types'
+import type { Day, FocusTimer, Happening, Language, PlaceName, Task, Turn, Usage, Work } from '../types'
 import { clockText } from './journal'
 import type { Words } from './words'
 
@@ -58,6 +58,18 @@ export const gauges = (known: Known): Gauges => {
   }
 }
 
+// Пульти «Сигналу» показують ще й станцію: 0 — музику вимкнено, далі 1–6. Окремого числа для неї немає, тож вона ділить два:
+// запити після сотні йдуть десятками, а робота після п'яти годин — чвертями години.
+export const signalGauges = (known: Known, station: number): Gauges => {
+  const { prompts, active } = known.today
+  const steps = Math.floor(active / 300_000)
+  const asked = Math.floor(prompts < 100 ? prompts : within(90 + prompts / 10, 127))
+  const worked = Math.floor(steps < 60 ? steps : within(40 + steps / 3, 101))
+  const all = gauges(known)
+
+  return { ...all, f: Math.floor(known.place / 16) + 5 * (worked + 102 * Math.floor(station / 4)), g: all.g % 2 + 2 * (asked + 128 * (station % 4)) }
+}
+
 // ---------- роздруківка на паперовій стрічці праворуч ----------
 
 export type Live = { kind: 'since' | 'passed'; at: number }
@@ -102,4 +114,41 @@ export const slipRows = (known: Known, say: Words): Row[] => {
     : last > 0 ? { left: `///${screen.last}`, live: { kind: 'since', at: last }, tone: 'hot' } : { left: `///${screen.ready}`, tone: 'hot' }
 
   return [top, ...open.map((one): Row => ({ left: `[ ] ${big(one.text)}` })), ...logged(known, say)].slice(0, TALL)
+}
+
+// ---------- приймач під курсором ----------
+// Де сцена малює ручку й клавіші, у точках екрана: вбік — від середини чату, вгору — від низу вікна. Прилади в усіх трьох місцях
+// стоять на сталій висоті, тож вікно може бути якої завгодно висоти. keys — середини трьох колонок, press — низ нижнього ряду, межа й верх верхнього.
+type Panel = { knob: [number, number]; turn: [number, number]; keys: number[]; press: [number, number, number] }
+export const PANELS: Record<PlaceName, Panel> = {
+  bridge: { knob: [-660, -540], turn: [40, 152], keys: [-512, -466, -420], press: [54, 99, 146] },
+  post: { knob: [-630, -503], turn: [118, 242], keys: [-476, -436, -396], press: [145, 189, 236] },
+  room: { knob: [-668, -528], turn: [106, 230], keys: [-501, -452, -403], press: [108, 160, 210] },
+}
+// Поле вводу завширшки 640 точок, і біля нього застосунок лічить клітинки від місця за десять точок праворуч. Низ його шару — на 12 точок
+// вище за край вікна. Рядок там не звичайний, а 1,2 розміру шрифту коду: 13 точок, а літера завширшки 6,5.
+const START = 330
+const FOOT = 12
+const ROW = 13
+const LETTER = 6.5
+
+export const dialOf = (place: PlaceName) => {
+  const { knob: [from, to], turn: [under, over], keys, press: [low, cut, high] } = PANELS[place]
+  const half = (keys[1]! - keys[0]!) / 2
+  const base = Math.min(under, low)
+  // Висоту застосунок приймає лише цілими рядками.
+  const rows = Math.ceil((Math.max(over, high) - base) / ROW)
+  const roof = base + rows * ROW
+  const across = (x: number) => (x - from) / LETTER
+  const down = (y: number) => (roof - y) / ROW
+
+  return {
+    left: (from - START) / LETTER, low: (base - FOOT) / ROW, rows, columns: across(keys[2]! + half),
+    zones: [
+      { station: -1, from: 0, to: across(to), top: down(over), bottom: down(under) },
+      ...[0, 1, 2, 3, 4, 5].map(i => ({
+        station: i, from: across(keys[i % 3]! - half), to: across(keys[i % 3]! + half), top: down(i < 3 ? high : cut), bottom: down(i < 3 ? cut : low),
+      })),
+    ],
+  }
 }

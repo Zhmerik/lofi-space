@@ -4,6 +4,10 @@ export type Note = Prompt & { x: number; y: number; color: number }
 export type Link = [from: string, to: string]
 export type LookName =
   | 'waterfall' | 'castle' | 'signal' | 'noir' | 'eternal' | 'pixel-night' | 'midnight' | 'train' | 'deep' | 'cruiser'
+// Місце, звідки ловимо сигнал: одна тема, три сцени.
+export type PlaceName = 'bridge' | 'post' | 'room'
+// П'єса, яка грає в «Сигналі».
+export type PieceName = 'nocturne' | 'gymnopedie' | 'raindrop' | 'moonlight' | 'prelude' | 'summer'
 export type Phase = 'idle' | 'focus' | 'break'
 export type FocusTimer = { phase: Phase; endsAt: number; minutes: number; left: number }
 export type Daytime = 'dawn' | 'day' | 'dusk' | 'night'
@@ -42,6 +46,9 @@ declare module 'claude-code' {
       usage: Shaped<Usage>
       backdrop: Shaped<string>
       daytime: Shaped<Daytime | 'auto'>
+      place: Shaped<PlaceName>
+      piece: Shaped<PieceName | ''>
+      station: Shaped<number>
       minute: Shaped<number>
       sound: Shaped<SoundName>
       room: Shaped<Room>

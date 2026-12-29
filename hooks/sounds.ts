@@ -28,21 +28,17 @@ const AIRS: Record<LookName, Air> = {
   },
   signal: {
     reverb: 0.55,
+    // Без жодного шуму: низький гін за стіною, дріт на щоглі й далекий дзвін. Замість music тут грають справжні записи з player.ts.
     nature: [
-      // вітер у горах, гул вишки, дріт гуде й тихо брязкає сітка
-      { wave: 'pink', drone: true, gain: 0.27, filter: { type: 'bandpass', hz: 240, to: 620 }, tremolo: { hz: 0.08, depth: 0.55 } },
+      { wave: 'brown', drone: true, gain: 0.3, filter: { type: 'lowpass', hz: 130 }, tremolo: { hz: 0.08, depth: 0.55 } },
       { wave: 'sine', notes: [55, 82.5], drone: true, gain: 0.06, tremolo: { hz: 0.07, depth: 0.5 } },
-      { wave: 'crackle', drone: true, gain: 0.02, pan: 0.45, filter: { type: 'highpass', hz: 1800 } },
-      { wave: 'bell', notes: [310, 372, 466], scatter: 0.16, gain: 0.018, pan: -0.5, filter: { type: 'lowpass', hz: 1500 }, attack: 0.004, release: 0.5 },
-      { wave: 'sine', notes: [740], scatter: 0.12, gain: 0.02, pan: -0.4, attack: 0.03, release: 0.6 },
+      { wave: 'bell', notes: [310, 372, 466], scatter: 0.12, gain: 0.018, pan: -0.5, filter: { type: 'lowpass', hz: 1500 }, attack: 0.004, release: 0.9 },
     ],
     writing: [
-      { wave: 'pink', drone: true, gain: 0.2, filter: { type: 'bandpass', hz: 240, to: 620 }, tremolo: { hz: 0.08, depth: 0.55 } },
-      { wave: 'sine', notes: [55, 82.5], drone: true, gain: 0.07, tremolo: { hz: 0.07, depth: 0.4 } },
-      // приймач зловив передачу: шипіння ефіру і швидкі короткі тони
-      { wave: 'white', drone: true, gain: 0.02, pan: 0.4, filter: { type: 'bandpass', hz: 1700 }, tremolo: { hz: 6, depth: 0.7 } },
-      { wave: 'sine', notes: [1100, 1300, 1500, 1900], scatter: 8, gain: 0.017, pan: 0.4, filter: { type: 'bandpass', hz: 1500 }, attack: 0.006, release: 0.07 },
-      { wave: 'crackle', drone: true, gain: 0.03, pan: 0.45, filter: { type: 'highpass', hz: 1500 } },
+      { wave: 'brown', drone: true, gain: 0.3, filter: { type: 'lowpass', hz: 130 }, tremolo: { hz: 0.08, depth: 0.55 } },
+      { wave: 'sine', notes: [55, 82.5], drone: true, gain: 0.06, tremolo: { hz: 0.07, depth: 0.5 } },
+      // хтось за монітором друкує: тихе глухе клацання. Радіо тут мовчить, бо воно вимкнене
+      { wave: 'triangle', notes: [150, 190, 230], scatter: 5, gain: 0.02, pan: 0.4, filter: { type: 'lowpass', hz: 900 }, attack: 0.002, release: 0.035 },
     ],
     music: [
       { wave: 'triangle', notes: ['A1', 'E2'], drone: true, gain: 0.07, filter: { type: 'lowpass', hz: 360 }, tremolo: { hz: 0.05, depth: 0.5 } },
@@ -51,9 +47,9 @@ const AIRS: Record<LookName, Air> = {
     ],
     cues: {
       // клавіша передавача, короткий сигнал на кожну дію, дві ноти — передачу прийнято
-      send: { layers: [{ wave: 'white', gain: 0.06, filter: { type: 'bandpass', hz: 1300, to: 500 }, attack: 0.002, release: 0.09 }] },
-      tool: { layers: [{ wave: 'sine', notes: [1500, 1200], step: 0.05, gain: 0.03, pan: 0.4, attack: 0.004, release: 0.05 }] },
-      done: { reverb: 0.6, layers: [{ wave: 'bell', notes: ['A4', 'E5'], step: 0.22, gain: 0.2, release: 1.6 }] },
+      send: { layers: [{ wave: 'sine', notes: [520, 390], step: 0.05, gain: 0.05, attack: 0.004, release: 0.07 }] },
+      tool: { layers: [{ wave: 'sine', notes: [1500, 1200], step: 0.05, gain: 0.022, pan: 0.4, attack: 0.004, release: 0.05 }] },
+      done: { reverb: 0.6, layers: [{ wave: 'bell', notes: ['A4', 'E5'], step: 0.22, gain: 0.16, release: 1.6 }] },
     },
   },
   noir: {
@@ -220,14 +216,20 @@ const AIRS: Record<LookName, Air> = {
 // Гучність від 1 до 5; третя — така, як задумано.
 const LOUD = [0.3, 0.6, 1, 1.5, 2.1]
 
+export const loudOf = (volume: number) => LOUD[volume - 1] ?? 1
+
 // Чи звучить тема інакше, поки Claude пише.
 export const hasWriting = (name: LookName) => AIRS[name].writing !== undefined
 
-export const soundOf = (name: LookName, choice: SoundName, volume = 3, isWriting = false): ThemeSound | undefined => {
+export const soundOf = (name: LookName, choice: SoundName, volume = 3, isWriting = false, isRecorded = false): ThemeSound | undefined => {
   const air = AIRS[name]
-  const loud = LOUD[volume - 1] ?? 1
+  const loud = loudOf(volume)
   const at = (layers: Layers): Layers => layers.map(one => ({ ...one, gain: Math.min(1, Math.round((one.gain ?? 0.2) * loud * 1000) / 1000) }))
 
+  // Під справжнім записом тиша: лишаються тільки короткі сигнали.
+  if (isRecorded && choice === 'music') {
+    return air?.cues && { cues: air.cues }
+  }
   const near = (isWriting && air?.writing) || air?.nature || []
 
   return air && choice !== 'off'
