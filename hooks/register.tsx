@@ -385,10 +385,6 @@ const openPane = async ($: EngineInterface) => {
   await settle($)
   await syncJournal($)
 
-  if (!isPlaced) {
-    $.ui.toast((await words($)).noRoom)
-  }
-
   return isPlaced
 }
 
@@ -761,7 +757,8 @@ export const register: Register = on => {
 
     const say = await words($)
 
-    return { text: isPlaced ? say.opened : say.noRoom }
+    // Розповідь лише для людини: у запити до Claude вона не йде й токенів не витрачає.
+    return { text: [say.about, isPlaced ? say.opened : say.waiting, say.guide].join('\n\n'), isTextDisplayOnly: true }
   })
 
   on('prompt.submit', async ($, e, next) => {

@@ -212,7 +212,10 @@ test('/lofi opens the pane; a right click pins the selection', async ($, on) => 
   mock.clock(on)
   const calls = engine(on)
   const said = await $.command.run({ command: 'lofi', args: '' } as never)
-  expect(JSON.stringify(said).includes('відкрито')).toBe(true)
+  expect(said.text?.startsWith('Lofi Space робить чат')).toBe(true)
+  expect(said.text?.includes('Панель відкрито')).toBe(true)
+  expect(said.text?.includes('github.com/Zhmerik/lofi-space')).toBe(true)
+  expect(said.isTextDisplayOnly).toBe(true)
   expect([...calls]).toEqual(['open'])
   const menu = await $.ui.mount({
     plugin: 'lofi-space', component: 'ContextMenu', surface: 'desktop', requestId: 'm', props: { selection: { text: 'Важливе' } },
@@ -223,6 +226,18 @@ test('/lofi opens the pane; a right click pins the selection', async ($, on) => 
   await ui.press({ key: 'tab-notes' })
   expect((await ui.find({ type: 'Text', text: /^Важливе$/ }))?.text).toBe('Важливе')
   await ui.unmount()
+})
+
+test('/lofi in a narrow window still tells what the plugin is and how to see the panel', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on, { settings: { language: 'en' } }, false)
+  await $.session.start(START)
+  const asked = $.command.run({ command: 'lofi', args: '' } as never)
+  await clock.advance(1000)
+  const said = await asked
+  expect(said.text?.startsWith('Lofi Space turns your chat')).toBe(true)
+  expect(said.text?.includes('once the window is wider')).toBe(true)
+  expect(/not enough|panel is open/i.test(said.text ?? '')).toBe(false)
 })
 
 test('the scene learns where the messages stand; sounds follow the choice', async ($, on) => {

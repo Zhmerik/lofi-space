@@ -5,9 +5,12 @@ import { countText, plural, spanText } from './journal'
 
 const UK = {
   tabs: { work: 'Робота', notes: 'Нотатки', look: 'Вигляд', settings: 'Налаштування' } as Record<Tab, string>,
-  command: 'Відкрити панель «Lofi Space»',
-  opened: 'Панель «Lofi Space» відкрито.',
-  noRoom: 'Для панелі замало місця. Розширте вікно й спробуйте ще раз.',
+  command: 'Відкрити Lofi Space: живі теми зі звуком, таймер, справи, нотатки й ліміти',
+  // Відповідь на /lofi: що це за плагін, де панель, що в ній і де докладніше.
+  about: 'Lofi Space робить чат затишним місцем для роботи: 10 живих тем зі звуком і музикою, таймер фокусу, справи, нотатки й ваші ліміти.',
+  opened: 'Панель відкрито. Тему вибирають на вкладці «Вигляд», мову — за шестернею.',
+  waiting: 'Панель з’явиться, щойно вікно стане ширшим. Розширте його або закрийте сусідню панель і наберіть /lofi ще раз.',
+  guide: 'Щоб чути звук, увімкніть динамік угорі чату. Закриту панель повертає /lofi. Докладніше: https://github.com/Zhmerik/lofi-space/blob/main/README.uk.md',
   noScene: 'Фону цієї теми за чатом зараз не видно. Якщо там інша сцена, її малює інший плагін із темою: вимкніть його й виберіть тему ще раз.',
   isOn: 'увімкнено',
   remove: 'Видалити',
@@ -153,9 +156,11 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 const EN: Words = {
   tabs: { work: 'Work', notes: 'Notes', look: 'Look', settings: 'Settings' },
-  command: 'Open the Lofi Space panel',
-  opened: 'The Lofi Space panel is open.',
-  noRoom: 'Not enough room for the panel. Widen the window and try again.',
+  command: 'Open Lofi Space: live themes with sound, a timer, to-dos, notes, and limits',
+  about: 'Lofi Space turns your chat into a cozy place to work: 10 live themes with sound and music, a focus timer, to-dos, notes, and your limits.',
+  opened: 'The panel is open. Pick a theme on the Look tab; the language is under the gear.',
+  waiting: 'The panel will appear once the window is wider. Widen it or close the panel next to the chat, then type /lofi again.',
+  guide: 'To hear the sounds, turn on the speaker at the top of the chat. If you close the panel, /lofi brings it back. More: https://github.com/Zhmerik/lofi-space',
   noScene: 'This theme’s background isn’t showing behind the chat. If you see another scene there, another theme plugin is drawing it: turn it off and pick the theme again.',
   isOn: 'on',
   remove: 'Delete',

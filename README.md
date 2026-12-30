@@ -15,13 +15,16 @@
   10 live themes · 20 audio tracks · 6 radio stations · 4 tabs · English and Ukrainian
 </p>
 
-## What's new
+## What's new in 3.0
 
+- **A friendlier `/lofi`.** It now says what the plugin does, where to find things, and what to do if the window is too narrow for the panel.
 - **Signal, rebuilt.** Three snowy places to choose from, a radio with six stations of classical music, and a monitor with your limits.
 - **Star Cruiser.** A retro-futuristic control room whose gauges show how much of your limits you have used.
 - **Night Train.** A warm compartment with the world rolling past the window.
 - **Underwater Station.** Jellyfish, corals, and a whale in the distance.
 - **Faster start.** A picture of the theme appears first, then the live scene takes over.
+
+Every version is on the [releases page](https://github.com/Zhmerik/lofi-space/releases).
 
 ## Themes
 
@@ -137,6 +140,8 @@ After installing, open a new chat and type:
 /lofi
 ```
 
+The panel opens next to the chat. If the window is too narrow for it, widen the window and type `/lofi` again.
+
 You can change the panel language at any time: gear icon → “Мова · Language”.
 
 The plugin looks best in the Claude desktop app. In the terminal, the panel is text only, without pictures. To hear the sounds, turn on the speaker in the top bar of the chat.
@@ -169,4 +174,4 @@ Signal plays real recordings: Chopin's Nocturne Op. 9 No. 2 and “Raindrop” P
 
 ---
 
-Unofficial plugin. Not affiliated with Anthropic.
+Unofficial plugin. Not affiliated with Anthropic. Made by [Zhmerik](https://github.com/Zhmerik) together with Claude.
