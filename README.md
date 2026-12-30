@@ -96,6 +96,21 @@ While the radio is off, the station keys do nothing, so it never starts by accid
 
 ![The notes board in different themes](docs/notes-en.png)
 
+## Requirements
+
+- **Claude Code** in the Claude desktop app. Built and tested with version 2.1.358 on Windows 10.
+- **Terminal:** the panel works as text, without live backgrounds.
+- **Mac:** not tested yet. In Signal, the radio plays simple generated music there instead of the recordings.
+- **Graphics card:** only the live backgrounds depend on it.
+
+| Graphics card | What to expect |
+|---|---|
+| GeForce GTX 1050, Radeon RX 560, Apple M1, or newer | all themes should move smoothly |
+| GeForce GT 1030, Radeon Vega 8, Intel Iris Xe | themes should move, perhaps a little less sharp |
+| Older integrated graphics, such as Intel UHD 620 | most themes show a still picture; Rainy Noir and Night Train still move |
+
+These levels are estimates; so far the plugin has been tested on a Radeon RX 6750 XT. A laptop with two graphics cards may use the slower, power-saving one. If something looks wrong on your computer, please [open an issue](https://github.com/Zhmerik/lofi-space/issues) and name your graphics card.
+
 ## Installation
 
 **In the Claude app, Code tab**
